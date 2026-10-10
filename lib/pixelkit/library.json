@@ -1,0 +1,9 @@
+{
+  "name": "pixelkit",
+  "version": "0.1.0",
+  "description": "PixelKit — отрисовка интерфейса на светодиодной матрице: холст, плашки, текст, графики, анимации, переходы",
+  "license": "GPL-3.0-or-later",
+  "frameworks": "arduino",
+  "platforms": "espressif32",
+  "build": { "srcDir": "src", "includeDir": "src" }
+}
