@@ -1,0 +1,42 @@
+_private_*
+___*
+
+# PlatformIO
+.pio/
+.pio-home/
+compile_commands.json
+
+# pioarduino: генерируется при сборке с custom_sdkconfig
+.dummy/
+managed_components/
+sdkconfig.defaults
+sdkconfig.*
+CMakeLists.txt
+dependencies.lock
+src/idf_component.yml
+src/idf_component.yml.orig
+src/CMakeLists.txt
+
+# Редакторы
+.vscode/
+.idea/
+.claude/
+
+# Системное
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.bak
+*.swp
+*.swo
+*.pyc
+__pycache__/
+
+# Секреты
+.env
+include/secrets.h
+include/wifi_secrets.h
+
+# Логи монитора порта
+platformio-device-monitor-*.log

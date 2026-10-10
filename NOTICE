@@ -1,0 +1,46 @@
+iDryer Pixel
+Copyright 2026 Ruslan Pavluchenko
+
+This product includes software developed as part of the iDryer project
+(https://docs.iDryer.org/).
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version. See the LICENSE file.
+
+"iDryer" is a trademark of Ruslan Pavluchenko. This license does not grant
+permission to use the trademark. See TRADEMARKS.md in the idryer-core
+repository for the naming policy.
+
+-------------------------------------------------------------------------
+FONTS
+-------------------------------------------------------------------------
+
+BUSY pixel fonts (busy_tiny, busy_regular_5/7/9, busy_bold_7/10,
+busy_condensed_7, busy_superscript_7), redistributed in generated form
+under lib/pixel-fonts/src/:
+
+  Copyright 2021 TakWolf (https://ark-pixel-font.takwolf.com/)
+  Copyright 2024-2026 Flipper FZCO
+  License:  SIL Open Font License 1.1, see lib/pixel-fonts/OFL-1.1.txt
+  Source:   https://github.com/busy-app/busybar-firmware
+  Changes:  converted from TTF to GFX headers for the firmware.
+
+-------------------------------------------------------------------------
+THIRD-PARTY COMPONENTS
+-------------------------------------------------------------------------
+
+This product depends on the following third-party libraries, each
+distributed under its own license:
+
+  idryer-core              Apache-2.0 https://github.com/pavluchenkor/idryer-core
+  ESP32-HUB75-MatrixPanel-DMA
+                           MIT        https://github.com/mrcodetastic/ESP32-HUB75-MatrixPanel-DMA
+  GFX_Lite                 BSD        https://github.com/mrcodetastic/GFX_Lite
+  AnimatedGIF              Apache-2.0 https://github.com/bitbank2/AnimatedGIF
+  ArduinoJson              MIT        https://github.com/bblanchon/ArduinoJson
+  PubSubClient             MIT        https://github.com/knolleary/pubsubclient
+  espMqttClient            MIT        https://github.com/bertmelis/espMqttClient
+  Improv WiFi Library      MIT        https://github.com/jnthas/Improv-WiFi-Library
+  arduinoWebSockets        LGPL-2.1   https://github.com/Links2004/arduinoWebSockets
