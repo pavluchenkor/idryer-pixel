@@ -1,0 +1,8 @@
+{
+  "name": "pixel-fonts",
+  "version": "0.1.0",
+  "description": "Пиксельные шрифты BUSY в формате GFX для iDryer Pixel",
+  "license": "OFL-1.1",
+  "frameworks": "arduino",
+  "build": { "srcDir": "src", "includeDir": "src" }
+}
