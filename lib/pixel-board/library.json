@@ -1,0 +1,9 @@
+{
+  "name": "pixel-board",
+  "version": "0.1.0",
+  "description": "iDryer Pixel: выводы плат, запуск матрицы HUB75, яркость и гамма",
+  "license": "GPL-3.0-or-later",
+  "frameworks": "arduino",
+  "platforms": "espressif32",
+  "build": { "srcDir": "src", "includeDir": "src" }
+}
