@@ -22,11 +22,14 @@
 #include <BusyRegular5.h>
 #include <BusyRegular7.h>
 
+#include "feed.h"
+#include "screens.h"
+
 namespace {
 using pk::Rgb;
 
 const iDryer::Config kConfig = {
-    .deviceType = iDryer::DeviceType::Unknown,
+    .deviceType = iDryer::DeviceType::Pixel,
     .unitsCount = 1,
     .hardwareVersion = PIXEL_BOARD_NAME,
     .firmwareVersion = PIXEL_FW_VERSION,
@@ -36,6 +39,7 @@ iDryer::Link s_link(kConfig);
 
 constexpr uint32_t kFrameMs = 33;          // 30 кадров/с
 constexpr uint8_t kBrightnessPercent = 40; // % шкалы; шкала — в platformio.ini
+constexpr uint32_t kPageMs = 6000;         // время показа одного экрана
 
 // Состояние связи: что устройство ждёт от пользователя или от сети.
 enum class LinkState : uint8_t { WifiSetup, Unbound, Connecting, Online };
@@ -62,6 +66,17 @@ LinkState shownState = LinkState::WifiSetup;
 uint32_t stateSinceMs = 0;
 bool inTransition = false;
 uint32_t transitionStartMs = 0;
+pk::Transition transitionType = pk::Transition::CrossDissolve;
+
+// Что сейчас на экране: состояние связи или экран камеры из ленты.
+// row < 0 — состояние связи.
+struct Shown {
+  int row = -1;
+  screens::Page page = screens::Page::Main;
+  bool operator!=(const Shown &o) const { return row != o.row || page != o.page; }
+};
+Shown shown;
+uint32_t pageSinceMs = 0;
 
 LinkState currentState() {
   if (s_link.isOnline()) return LinkState::Online;
@@ -110,30 +125,76 @@ void drawStatus(LinkState state, uint32_t now) {
   textIn(&BusyRegular5, 0, 25, 128, 7, view.hint, {130, 130, 136});
 }
 
+// Следующий экран по кругу: сначала экраны той же камеры, затем следующая
+// камера. Камеры не в сети и экраны без данных пропускаются.
+// Вызывать под замком ленты.
+Shown nextShown(Shown from, uint32_t now) {
+  if (from.row >= 0 && feed::visible(from.row, now)) {
+    for (int p = (int)from.page + 1; p < screens::kPageCount; ++p)
+      if (screens::available((screens::Page)p, feed::row(from.row))) return {from.row, (screens::Page)p};
+  }
+  for (int step = 1; step <= feed::kMaxRows; ++step) {
+    const int index = ((from.row < 0 ? -1 : from.row) + step) % feed::kMaxRows;
+    if (feed::visible(index, now)) return {index, screens::Page::Main};
+  }
+  return {};
+}
+
+// Что показывать в этом кадре. Вызывать под замком ленты.
+Shown chooseShown(LinkState state, uint32_t now) {
+  if (state != LinkState::Online) return {};
+  // Смена режима у камеры показывается вне очереди.
+  const int changed = feed::takeChanged();
+  if (changed >= 0 && feed::visible(changed, now)) return {changed, screens::Page::Main};
+  const bool gone = shown.row >= 0 && !feed::visible(shown.row, now);
+  if (shown.row < 0 || gone || now - pageSinceMs >= kPageMs) return nextShown(shown, now);
+  return shown;
+}
+
 void renderTask(void *) {
   TickType_t wake = xTaskGetTickCount();
   for (;;) {
     const uint32_t now = millis();
     const LinkState state = currentState();
-    if (state != shownState) {
+
+    feed::lock();
+    const Shown next = chooseShown(state, now);
+    const bool restart = next.row >= 0 && next.row == shown.row && next.page == shown.page &&
+                         now - pageSinceMs >= kPageMs; // одна камера, один экран
+    if (next != shown || (next.row < 0 && state != shownState)) {
       fromCanvas.copyFrom(canvas);
+      // Экраны одной камеры перетекают друг в друга, смена камеры — шторкой.
+      transitionType = next.row >= 0 && shown.row >= 0 && next.row != shown.row
+                           ? pk::Transition::DiagonalWipe
+                           : pk::Transition::CrossDissolve;
+      if (next.row < 0 && (shown.row >= 0 || state != shownState)) stateSinceMs = now;
+      shown = next;
       shownState = state;
-      stateSinceMs = now;
+      pageSinceMs = now;
       transitionStartMs = now;
       inTransition = true;
+    } else if (restart) {
+      pageSinceMs = now;
     }
 
     canvas.clear();
-    drawStatus(shownState, now);
+    if (shown.row >= 0) screens::draw(canvas, shown.page, feed::row(shown.row), now);
+    else drawStatus(shownState, now);
+    feed::unlock();
+
     if (inTransition) {
-      const pk::Transition type = pk::Transition::CrossDissolve;
-      const float progress = (float)(now - transitionStartMs) / pk::transitionMs(type);
+      const float progress = (float)(now - transitionStartMs) / pk::transitionMs(transitionType);
       if (progress >= 1) inTransition = false;
-      else pk::applyTransition(canvas, fromCanvas, type, progress);
+      else pk::applyTransition(canvas, fromCanvas, transitionType, progress);
     }
     canvas.present(display, gammaTable.lut);
     vTaskDelayUntil(&wake, pdMS_TO_TICKS(kFrameMs));
   }
+}
+
+// Команды портала. Лента приходит действием display.device.
+void onInvoke(JsonObjectConst data) {
+  if (strcmp(data["action"] | "", "display.device") == 0) feed::onDevice(data["args"]);
 }
 } // namespace
 
@@ -144,9 +205,11 @@ void setup() {
   panelSetBrightnessPercent(display, kBrightnessPercent);
   gammaTable.generateForBrightness(kBrightnessPercent);
 
+  feed::begin();
   s_link.begin();
   // Отвязка в приложении или на портале: ядро стирает секрет и снова ждёт привязки.
   s_link.onCommand("revoke", [](JsonObjectConst) { s_link.handleRevoke(); });
+  s_link.onCommand("invoke", onInvoke);
 
   stateSinceMs = millis();
   xTaskCreatePinnedToCore(renderTask, "render", 8192, nullptr, 2, nullptr, 1);
