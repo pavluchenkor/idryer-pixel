@@ -56,6 +56,20 @@
           scope: global
           default: 20
 
+        # Сколько секунд показывается один экран.
+        - id: page_sec
+          type: value
+          title: { ru: "СМЕНА ЭКРАНА", en: "SCREEN TIME" }
+          unit: { ru: "сек", en: "sec" }
+          vtype: uint16
+          min: 15
+          max: 120
+          step: 5
+          bind: page_sec
+          persist: true
+          scope: global
+          default: 15
+
     # ─── Стандартный переключатель ядра: игнор внешних команд ────────────
     - id: ignore_external_cmd
       type: toggle

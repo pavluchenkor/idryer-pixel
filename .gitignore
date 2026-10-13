@@ -43,3 +43,4 @@ platformio-device-monitor-*.log
 
 # Учётные данные локального стенда
 tools/.stand.env
+tools/.stand_dryer_*.json

@@ -5,9 +5,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define MENU_META_COUNT 8
+#define MENU_META_COUNT 9
 #define MENU_LANG_COUNT 2
-#define MENU_SERIALIZED_MAX_SIZE 1277
+#define MENU_SERIALIZED_MAX_SIZE 1454
 
 typedef enum {
     META_SUBMENU = 0,
@@ -59,7 +59,7 @@ static const MenuMeta g_menu_meta[MENU_META_COUNT] = {
       nullptr, nullptr },
     // [1] display
     { 1, { "ЭКРАН", "DISPLAY" }, { nullptr, nullptr },
-      META_SUBMENU, 0, 2, 3,
+      META_SUBMENU, 0, 2, 4,
       META_VT_F32, 0.0f, 0.0f, 0.0f, META_SCOPE_PER_UNIT,
       nullptr, nullptr },
     // [2] display_on
@@ -77,18 +77,23 @@ static const MenuMeta g_menu_meta[MENU_META_COUNT] = {
       META_VALUE, 1, -1, 0,
       META_VT_U16, 5.0f, 100.0f, 5.0f, META_SCOPE_GLOBAL,
       nullptr, nullptr },
-    // [5] ignore_external_cmd
-    { 5, { "ИГНОР. ВНЕШ. КОМАНД", "IGNOR EXT CMD" }, { nullptr, nullptr },
+    // [5] page_sec
+    { 5, { "СМЕНА ЭКРАНА", "SCREEN TIME" }, { "сек", "sec" },
+      META_VALUE, 1, -1, 0,
+      META_VT_U16, 15.0f, 120.0f, 5.0f, META_SCOPE_GLOBAL,
+      nullptr, nullptr },
+    // [6] ignore_external_cmd
+    { 6, { "ИГНОР. ВНЕШ. КОМАНД", "IGNOR EXT CMD" }, { nullptr, nullptr },
       META_TOGGLE, 0, -1, 0,
       META_VT_BOOL, 0.0f, 0.0f, 1.0f, META_SCOPE_GLOBAL,
       "system.ignore_external_cmd", nullptr },
-    // [6] units_count
-    { 6, { "КОЛ-ВО ЮНИТОВ", "UNITS" }, { nullptr, nullptr },
+    // [7] units_count
+    { 7, { "КОЛ-ВО ЮНИТОВ", "UNITS" }, { nullptr, nullptr },
       META_VALUE, 0, -1, 0,
       META_VT_U8, 1.0f, 1.0f, 1.0f, META_SCOPE_GLOBAL,
       nullptr, nullptr },
-    // [7] language
-    { 7, { "ЯЗЫК", "LANGUAGE" }, { nullptr, nullptr },
+    // [8] language
+    { 8, { "ЯЗЫК", "LANGUAGE" }, { nullptr, nullptr },
       META_VALUE, 0, -1, 0,
       META_VT_U8, 0.0f, 1.0f, 1.0f, META_SCOPE_GLOBAL,
       nullptr, nullptr },

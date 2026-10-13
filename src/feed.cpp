@@ -5,23 +5,42 @@
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
+#include <mbedtls/base64.h>
+#include <mqtt/mqtt_client.h>
 
 namespace feed {
 namespace {
-Row s_rows[kMaxRows];
-SemaphoreHandle_t s_mutex = nullptr;
-int s_changed = -1;
+// Повтор запроса, если портал не ответил.
+constexpr uint32_t kRetryMs = 5000;
+// Портал ответил, что показывать нечего: спрашиваем реже.
+constexpr uint32_t kEmptyRetryMs = 15000;
+// Сколько ждать графики после пакета, прежде чем показать его без них.
+constexpr uint32_t kGraphWaitMs = 1500;
 
-// Строка для камеры: существующая, иначе свободная, иначе самая давняя.
-int slotFor(const char *id, const char *unit) {
-  int freeSlot = -1, oldest = 0;
-  for (int i = 0; i < kMaxRows; ++i) {
-    const Row &r = s_rows[i];
-    if (r.used && strcmp(r.id, id) == 0 && strcmp(r.unit, unit) == 0) return i;
-    if (!r.used && freeSlot < 0) freeSlot = i;
-    if (r.used && (int32_t)(s_rows[oldest].updatedMs - r.updatedMs) > 0) oldest = i;
-  }
-  return freeSlot >= 0 ? freeSlot : oldest;
+iDryer::Link *s_link = nullptr;
+SemaphoreHandle_t s_mutex = nullptr;
+Item s_items[2];
+uint8_t s_current = 0; // индекс показываемого пакета; второй — следующий
+uint32_t s_generation = 0;
+bool s_wantNext = false;
+bool s_ringEmpty = false;
+uint32_t s_lastRequestMs = 0;
+bool s_requested = false;
+
+Item &cur() { return s_items[s_current]; }
+Item &next() { return s_items[s_current ^ 1]; }
+
+bool ready(const Item &item, uint32_t now) {
+  return item.valid &&
+         (item.graphsReceived >= item.graphsExpected || now - item.receivedMs >= kGraphWaitMs);
+}
+
+GraphKind graphKind(const char *key) {
+  if (strcmp(key, "t") == 0) return GraphTemp;
+  if (strcmp(key, "ht") == 0) return GraphHeaterTemp;
+  if (strcmp(key, "h") == 0) return GraphHum;
+  if (strcmp(key, "w") == 0) return GraphWeight;
+  return kGraphCount;
 }
 } // namespace
 
@@ -30,70 +49,121 @@ bool isActive(const char *mode) {
          strcmp(mode, "HEATING") == 0 || strcmp(mode, "STORAGE") == 0;
 }
 
-void begin() { s_mutex = xSemaphoreCreateMutex(); }
+void begin(iDryer::Link &link) {
+  s_link = &link;
+  s_mutex = xSemaphoreCreateMutex();
+}
 void lock() { xSemaphoreTake(s_mutex, portMAX_DELAY); }
 void unlock() { xSemaphoreGive(s_mutex); }
 
-void onDevice(JsonObjectConst args) {
-  const char *id = args["id"] | "";
-  const char *unit = args["u"] | "";
-  if (!*id) return;
-  const uint32_t now = millis();
+void loop(uint32_t now) {
+  if (!s_link->isOnline()) {
+    s_requested = false;
+    return;
+  }
+
+  char after[sizeof(Item::cursor)] = "";
+  lock();
+  // Данные устарели — портал давно не отвечает. Убираем их с экрана.
+  if (cur().valid && now - cur().receivedMs >= kStaleMs && !next().valid) cur().valid = false;
+  const bool need = !next().valid && (!cur().valid || s_wantNext);
+  if (cur().valid) strlcpy(after, cur().cursor, sizeof(after));
+  const uint32_t retry = s_ringEmpty ? kEmptyRetryMs : kRetryMs;
+  unlock();
+
+  if (!need || (s_requested && now - s_lastRequestMs < retry)) return;
+  StaticJsonDocument<128> doc;
+  doc["after"] = after;
+  doc["points"] = kGraphPoints;
+  s_link->mqttClient()->publishProduct("display/request", doc);
+  s_lastRequestMs = now;
+  s_requested = true;
+}
+
+void onItem(JsonObjectConst args) {
+  const char *cursor = args["cur"] | "";
+  JsonArrayConst members = args["items"];
+  lock();
+  s_requested = false;
+  s_ringEmpty = !*cursor || members.size() == 0;
+  if (s_ringEmpty) {
+    cur().valid = false;
+    next().valid = false;
+    unlock();
+    return;
+  }
+
+  // Экран показывает одного участника; остальные — для экранов групп.
+  JsonObjectConst m = members[0];
+  Item &item = next();
+  item = Item();
+  item.valid = true;
+  item.receivedMs = millis();
+  strlcpy(item.cursor, cursor, sizeof(item.cursor));
+  strlcpy(item.name, m["name"] | "?", sizeof(item.name));
+  strlcpy(item.type, m["type"] | "", sizeof(item.type));
+  strlcpy(item.mode, m["mode"] | "UNKNOWN", sizeof(item.mode));
+  item.hasTemp = !m["t"].isNull();
+  item.hasTarget = !m["tt"].isNull();
+  item.hasHum = !m["h"].isNull();
+  item.hasHeaterTemp = !m["ht"].isNull();
+  item.hasPower = !m["p"].isNull();
+  item.hasFan = !m["fan"].isNull();
+  item.hasVent = !m["vent"].isNull();
+  item.temp = m["t"] | 0.0f;
+  item.target = m["tt"] | 0.0f;
+  item.hum = m["h"] | 0.0f;
+  item.heaterTemp = m["ht"] | 0.0f;
+  item.power = m["p"] | 0.0f;
+  item.fan = m["fan"] | false;
+  item.vent = m["vent"] | false;
+  for (JsonVariantConst w : m["w"].as<JsonArrayConst>()) {
+    if (item.weightCount >= kMaxWeights) break;
+    item.weight[item.weightCount++] = w | 0.0f;
+  }
+  item.elapsedS = m["el"] | -1;
+  item.durationMin = m["dur"] | -1;
+  item.graphsExpected = m["g"] | 0;
+  unlock();
+}
+
+void onGraph(JsonObjectConst args) {
+  const GraphKind kind = graphKind(args["k"] | "");
+  const char *data = args["d"] | "";
+  if (kind == kGraphCount || (args["m"] | 0) != 0) return;
 
   lock();
-  const int index = slotFor(id, unit);
-  Row &r = s_rows[index];
-  const bool isNew = !r.used || strcmp(r.id, id) != 0 || strcmp(r.unit, unit) != 0;
-  if (isNew) {
-    r = Row();
-    r.used = true;
-    strlcpy(r.id, id, sizeof(r.id));
-    strlcpy(r.unit, unit, sizeof(r.unit));
-  }
-
-  const char *mode = args["mode"] | "UNKNOWN";
-  const bool wasActive = isActive(r.mode);
-  if (strcmp(r.mode, mode) != 0) {
-    strlcpy(r.mode, mode, sizeof(r.mode));
-    r.modeSinceMs = now;
-    if (!isNew) s_changed = index;
-  }
-  const bool active = isActive(r.mode);
-  if (active && (!wasActive || isNew)) {
-    r.tempSeries.reset();
-    r.humSeries.reset();
-  }
-
-  strlcpy(r.name, args["name"] | "?", sizeof(r.name));
-  r.online = args["on"] | false;
-  r.hasTemp = !args["t"].isNull();
-  r.hasTarget = !args["tt"].isNull();
-  r.hasHum = !args["h"].isNull();
-  r.temp = args["t"] | 0.0f;
-  r.target = args["tt"] | 0.0f;
-  r.hum = args["h"] | 0.0f;
-  r.elapsedS = args["el"] | -1;
-  r.durationMin = args["dur"] | -1;
-  r.updatedMs = now;
-
-  if (active && r.online) {
-    if (r.hasTemp) r.tempSeries.add(r.temp);
-    if (r.hasHum) r.humSeries.add(r.hum);
+  // График относится к пакету с тем же курсором: к следующему или, если тот
+  // уже на экране, к текущему.
+  const char *cursor = args["cur"] | "";
+  Item *item = next().valid && strcmp(next().cursor, cursor) == 0 ? &next()
+             : cur().valid && strcmp(cur().cursor, cursor) == 0 ? &cur() : nullptr;
+  if (item) {
+    Graph &g = item->graph[kind];
+    size_t length = 0;
+    if (mbedtls_base64_decode(g.points, sizeof(g.points), &length, (const unsigned char *)data,
+                              strlen(data)) == 0 && length >= 2) {
+      g.count = length;
+      g.lo = args["lo"] | 0.0f;
+      g.hi = args["hi"] | 1.0f;
+      g.has = true;
+    }
+    ++item->graphsReceived;
   }
   unlock();
 }
 
-const Row &row(int index) { return s_rows[index]; }
+const Item &current() { return cur(); }
+uint32_t generation() { return s_generation; }
+void wantNext() { s_wantNext = true; }
 
-bool visible(int index, uint32_t nowMs) {
-  const Row &r = s_rows[index];
-  return r.used && r.online && nowMs - r.updatedMs < kStaleMs;
-}
-
-int takeChanged() {
-  const int index = s_changed;
-  s_changed = -1;
-  return index;
+bool advance(uint32_t now) {
+  if (!ready(next(), now)) return false;
+  cur().valid = false;
+  s_current ^= 1;
+  s_wantNext = false;
+  ++s_generation;
+  return true;
 }
 
 } // namespace feed

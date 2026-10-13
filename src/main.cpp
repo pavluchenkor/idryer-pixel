@@ -39,7 +39,6 @@ const iDryer::Config kConfig = {
 iDryer::Link s_link(kConfig);
 
 constexpr uint32_t kFrameMs = 33;          // 30 кадров/с
-constexpr uint32_t kPageMs = 6000;         // время показа одного экрана
 
 // Состояние связи: что устройство ждёт от пользователя или от сети.
 enum class LinkState : uint8_t { WifiSetup, Unbound, Connecting, Online };
@@ -68,12 +67,15 @@ bool inTransition = false;
 uint32_t transitionStartMs = 0;
 pk::Transition transitionType = pk::Transition::CrossDissolve;
 
-// Что сейчас на экране: состояние связи или экран камеры из ленты.
-// row < 0 — состояние связи.
+// Что сейчас на экране: состояние связи или экран элемента ленты.
+// item == false — состояние связи.
 struct Shown {
-  int row = -1;
+  bool item = false;
+  uint32_t generation = 0; // какой по счёту пакет ленты
   screens::Page page = screens::Page::Main;
-  bool operator!=(const Shown &o) const { return row != o.row || page != o.page; }
+  bool operator!=(const Shown &o) const {
+    return item != o.item || generation != o.generation || page != o.page;
+  }
 };
 Shown shown;
 uint32_t pageSinceMs = 0;
@@ -125,30 +127,42 @@ void drawStatus(LinkState state, uint32_t now) {
   textIn(&BusyRegular5, 0, 25, 128, 7, view.hint, {130, 130, 136});
 }
 
-// Следующий экран по кругу: сначала экраны той же камеры, затем следующая
-// камера. Камеры не в сети и экраны без данных пропускаются.
-// Вызывать под замком ленты.
-Shown nextShown(Shown from, uint32_t now) {
-  if (from.row >= 0 && feed::visible(from.row, now)) {
-    for (int p = (int)from.page + 1; p < screens::kPageCount; ++p)
-      if (screens::available((screens::Page)p, feed::row(from.row))) return {from.row, (screens::Page)p};
-  }
-  for (int step = 1; step <= feed::kMaxRows; ++step) {
-    const int index = ((from.row < 0 ? -1 : from.row) + step) % feed::kMaxRows;
-    if (feed::visible(index, now)) return {index, screens::Page::Main};
-  }
-  return {};
+// Экраны элемента, для которых в пакете есть данные.
+screens::Page nextPage(const feed::Item &item, screens::Page from, bool &wrapped) {
+  for (int p = (int)from + 1; p < screens::kPageCount; ++p)
+    if (screens::available((screens::Page)p, item)) return (screens::Page)p;
+  wrapped = true;
+  return screens::Page::Main;
+}
+
+bool isLastPage(const feed::Item &item, screens::Page page) {
+  bool wrapped = false;
+  nextPage(item, page, wrapped);
+  return wrapped;
 }
 
 // Что показывать в этом кадре. Вызывать под замком ленты.
 Shown chooseShown(LinkState state, uint32_t now) {
   if (state != LinkState::Online) return {};
-  // Смена режима у камеры показывается вне очереди.
-  const int changed = feed::takeChanged();
-  if (changed >= 0 && feed::visible(changed, now)) return {changed, screens::Page::Main};
-  const bool gone = shown.row >= 0 && !feed::visible(shown.row, now);
-  if (shown.row < 0 || gone || now - pageSinceMs >= kPageMs) return nextShown(shown, now);
-  return shown;
+  // Пакета на экране нет — берём первый, как только он придёт.
+  if (!feed::current().valid) {
+    if (!feed::advance(now)) return {};
+    return {true, feed::generation(), screens::Page::Main};
+  }
+  if (!shown.item) return {true, feed::generation(), screens::Page::Main};
+
+  const feed::Item &item = feed::current();
+  // На последнем экране элемента следующий пакет запрашивается заранее.
+  if (isLastPage(item, shown.page)) feed::wantNext();
+  if (now - pageSinceMs < settings::pageMs()) return shown;
+
+  bool wrapped = false;
+  const screens::Page page = nextPage(item, shown.page, wrapped);
+  if (!wrapped) return {true, shown.generation, page};
+  // Экраны элемента кончились: следующий элемент, а если он ещё не пришёл —
+  // экраны текущего по второму кругу.
+  feed::advance(now);
+  return {true, feed::generation(), screens::Page::Main};
 }
 
 // Яркость и гамма по настройкам меню. Выключенная индикация — яркость 0.
@@ -179,26 +193,25 @@ void renderTask(void *) {
 
     feed::lock();
     const Shown next = chooseShown(state, now);
-    const bool restart = next.row >= 0 && next.row == shown.row && next.page == shown.page &&
-                         now - pageSinceMs >= kPageMs; // одна камера, один экран
-    if (next != shown || (next.row < 0 && state != shownState)) {
+    const bool turn = next.item && now - pageSinceMs >= settings::pageMs(); // тот же экран заново
+    if (next != shown || (!next.item && state != shownState)) {
       fromCanvas.copyFrom(canvas);
-      // Экраны одной камеры перетекают друг в друга, смена камеры — шторкой.
-      transitionType = next.row >= 0 && shown.row >= 0 && next.row != shown.row
+      // Экраны одного элемента перетекают друг в друга, смена элемента — шторкой.
+      transitionType = next.item && shown.item && next.generation != shown.generation
                            ? pk::Transition::DiagonalWipe
                            : pk::Transition::CrossDissolve;
-      if (next.row < 0 && (shown.row >= 0 || state != shownState)) stateSinceMs = now;
+      if (!next.item && (shown.item || state != shownState)) stateSinceMs = now;
       shown = next;
       shownState = state;
       pageSinceMs = now;
       transitionStartMs = now;
       inTransition = true;
-    } else if (restart) {
+    } else if (turn) {
       pageSinceMs = now;
     }
 
     canvas.clear();
-    if (shown.row >= 0) screens::draw(canvas, shown.page, feed::row(shown.row), now);
+    if (shown.item) screens::draw(canvas, shown.page, feed::current(), now);
     else drawStatus(shownState, now);
     feed::unlock();
 
@@ -232,11 +245,12 @@ void syncUnitMode() {
                                                  : iDryer::UnitMode::Idle;
 }
 
-// Команды портала. Лента приходит действием display.device.
+// Команды портала. Лента приходит действиями display.item и display.graph.
 void onInvoke(JsonObjectConst data) {
   const char *action = data["action"] | "";
   if (settings::handleInvoke(action)) return;
-  if (strcmp(action, "display.device") == 0) feed::onDevice(data["args"]);
+  if (strcmp(action, "display.item") == 0) feed::onItem(data["args"]);
+  else if (strcmp(action, "display.graph") == 0) feed::onGraph(data["args"]);
 }
 } // namespace
 
@@ -247,7 +261,7 @@ void setup() {
   // во время привязки и конфликтует с открытым хранилищем меню.
   WiFi.persistent(false);
 
-  feed::begin();
+  feed::begin(s_link);
   s_link.begin();
   settings::begin(s_link);
   display = panelCreate();
@@ -277,5 +291,6 @@ void loop() {
 #endif
   s_link.loop();
   settings::loop();
+  feed::loop(millis());
   syncUnitMode();
 }

@@ -83,6 +83,10 @@ void onSet(JsonObjectConst data) {
     if (val < 5 || val > 100) return;
     menu_apply_by_bind("psu_w", (float)val);
     break;
+  case MENU_PAGE_SEC:
+    if (val < 15 || val > 120) return;
+    menu_apply_by_bind("page_sec", (float)val);
+    break;
   case MENU_IGNORE_EXTERNAL_CMD:
     menu_apply_by_bind("ign_ext_cmd", val ? 1.0f : 0.0f);
     s_link->setIgnoreExternalCmd(val != 0);
@@ -149,6 +153,11 @@ bool handleInvoke(const char *action) {
 Display display() {
   const uint8_t cap = brightnessCapPct(menu.psu_w);
   return {menu.display_on, menu.brightness < cap ? menu.brightness : cap};
+}
+
+uint32_t pageMs() {
+  const uint16_t seconds = menu.page_sec < 15 ? 15 : menu.page_sec;
+  return (uint32_t)seconds * 1000;
 }
 
 uint32_t displayRevision() { return s_revision; }

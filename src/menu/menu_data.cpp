@@ -15,7 +15,7 @@ const MenuItem g_menu[MENU__COUNT] = {
   },
   [1] = {
     MENU_DISPLAY, { "ЭКРАН", "DISPLAY" }, { nullptr, nullptr },
-    MN_SUBMENU, 0, 2, 3,
+    MN_SUBMENU, 0, 2, 4,
     { { NULL }, { VT_F32, NULL, 0, 0, 0, NULL, false } },
     -1, 0
   },
@@ -38,18 +38,24 @@ const MenuItem g_menu[MENU__COUNT] = {
     -1, 0
   },
   [5] = {
+    MENU_PAGE_SEC, { "СМЕНА ЭКРАНА", "SCREEN TIME" }, { "сек", "sec" },
+    MN_VALUE, 1, -1, 0,
+    { { NULL }, { VT_U16, (void*)&menu.page_sec, 15, 120, 5, nullptr, false } },
+    -1, 0
+  },
+  [6] = {
     MENU_IGNORE_EXTERNAL_CMD, { "ИГНОР. ВНЕШ. КОМАНД", "IGNOR EXT CMD" }, { nullptr, nullptr },
     MN_TOGGLE, 0, -1, 0,
     { { NULL }, { VT_BOOL, (void*)&menu.ign_ext_cmd, 0, 0, 1, nullptr, false } },
     -1, 0
   },
-  [6] = {
+  [7] = {
     MENU_UNITS_COUNT, { "КОЛ-ВО ЮНИТОВ", "UNITS" }, { nullptr, nullptr },
     MN_VALUE, 0, -1, 0,
     { { NULL }, { VT_U8, (void*)&menu.units_count, 1, 1, 1, nullptr, false } },
     -1, 0
   },
-  [7] = {
+  [8] = {
     MENU_LANGUAGE, { "ЯЗЫК", "LANGUAGE" }, { nullptr, nullptr },
     MN_VALUE, 0, -1, 0,
     { { NULL }, { VT_U8, (void*)&menu.language, 0, 1, 1, nullptr, false } },

@@ -33,6 +33,8 @@ void setDisplayOn(bool on);
 bool handleInvoke(const char *action);
 
 Display display();
+// Время показа одного экрана, мс.
+uint32_t pageMs();
 // Меняется при каждом изменении настроек экрана: по нему отрисовка узнаёт,
 // что яркость нужно применить заново.
 uint32_t displayRevision();

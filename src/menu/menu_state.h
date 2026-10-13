@@ -13,6 +13,7 @@ public:
   bool display_on = true;
   uint8_t brightness = (uint8_t)40;
   uint16_t psu_w = (uint16_t)20;
+  uint16_t page_sec = (uint16_t)15;
   bool ign_ext_cmd = false;
   uint8_t units_count = (uint8_t)1;
   uint8_t language = (uint8_t)1;

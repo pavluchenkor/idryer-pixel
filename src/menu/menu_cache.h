@@ -7,7 +7,7 @@
 
 #define MENU_MAX_UNITS 1
 
-// Total menu items: 8, with values: 6
+// Total menu items: 9, with values: 7
 
 union MenuValue {
     float    f32;
