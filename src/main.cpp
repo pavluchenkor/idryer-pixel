@@ -264,6 +264,17 @@ void setup() {
 }
 
 void loop() {
+#ifdef PIXEL_FORGET_BINDING
+  // Стендовая сборка: один раз стереть привязку к порталу, чтобы плату можно
+  // было привязать к другому (локальному стенду). Wi-Fi сохраняется.
+  // Собирается только с -DPIXEL_FORGET_BINDING=1, в обычных окружениях кода нет.
+  static bool forgotten = false;
+  if (!forgotten && millis() > 5000) {
+    forgotten = true;
+    s_link.handleRevoke();
+    Serial.println("[STAND] binding erased");
+  }
+#endif
   s_link.loop();
   settings::loop();
   syncUnitMode();

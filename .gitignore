@@ -40,3 +40,6 @@ include/wifi_secrets.h
 
 # Логи монитора порта
 platformio-device-monitor-*.log
+
+# Учётные данные локального стенда
+tools/.stand.env
