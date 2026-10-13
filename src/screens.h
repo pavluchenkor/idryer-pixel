@@ -13,16 +13,18 @@
 #include <pixelkit.h>
 
 #include "feed.h"
+#include "layout.h"
 
 namespace screens {
 
-// Порядок показа: текущее состояние → вес → графики за сессию → подробности.
-enum class Page : uint8_t { Main, Weight, TempChart, HumChart, WeightChart, Details };
-constexpr int kPageCount = 6;
+// Экраны элемента нумеруются с нуля. Если для типа устройства есть экраны из
+// конструктора (layout.h), показываются они; иначе встроенные, в порядке:
+// текущее состояние → вес → графики за сессию → подробности.
 
-// Есть ли в пакете данные для экрана. Экран без данных в показ не попадает.
-bool available(Page page, const feed::Item &item);
+// Следующий экран после from, для которого в пакете есть данные; -1 — экраны
+// кончились. Чтобы получить первый, передать from = -1.
+int nextPage(const feed::Item &item, int from);
 
-void draw(pk::Canvas &canvas, Page page, const feed::Item &item, uint32_t nowMs);
+void draw(pk::Canvas &canvas, int page, const feed::Item &item, uint32_t nowMs);
 
 } // namespace screens

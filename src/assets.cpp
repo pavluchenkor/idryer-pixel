@@ -6,6 +6,9 @@
 #include <LittleFS.h>
 #include <pipe_receiver.h>
 
+#include "feed.h"
+#include "layout.h"
+
 namespace assets {
 namespace {
 constexpr char kDir[] = "/gif";
@@ -73,6 +76,38 @@ void sinkEnd(bool ok, void *) {
   rescan();
   s_receiving = false;
 }
+// ── Описание экранов из конструктора (вид груза «layout») ────────────────────
+constexpr char kLayoutPath[] = "/layout.json";
+constexpr char kLayoutPart[] = "/layout.part";
+constexpr uint32_t kLayoutMaxBytes = 8192;
+File s_layoutPart;
+
+bool layoutBegin(const char *, uint32_t size, void *) {
+  if (!s_mounted || size > kLayoutMaxBytes) return false;
+  LittleFS.remove(kLayoutPart);
+  s_layoutPart = LittleFS.open(kLayoutPart, "w");
+  return (bool)s_layoutPart;
+}
+
+bool layoutWrite(const uint8_t *data, size_t len, void *) {
+  return s_layoutPart && s_layoutPart.write(data, len) == len;
+}
+
+void layoutEnd(bool ok, void *) {
+  if (s_layoutPart) s_layoutPart.close();
+  if (ok) {
+    LittleFS.remove(kLayoutPath);
+    ok = LittleFS.rename(kLayoutPart, kLayoutPath);
+  }
+  if (!ok) {
+    LittleFS.remove(kLayoutPart);
+    return;
+  }
+  // Экраны читает поток отрисовки — подменяем описание под замком ленты.
+  feed::lock();
+  layout::load();
+  feed::unlock();
+}
 } // namespace
 
 void begin(iDryer::Link &link) {
@@ -82,6 +117,8 @@ void begin(iDryer::Link &link) {
     LittleFS.mkdir(kDir);
     LittleFS.remove(kPartPath); // недописанный файл от прерванной передачи
     rescan();
+    LittleFS.remove(kLayoutPart);
+    layout::load();
   } else {
     Serial.println("[ASSETS] LittleFS mount failed");
   }
@@ -89,6 +126,7 @@ void begin(iDryer::Link &link) {
   idryer::PipeReceiver &pipe = idryer::PipeReceiver::instance();
   pipe.begin(&link);
   pipe.addSink("gif", {sinkBegin, sinkWrite, sinkEnd, nullptr});
+  pipe.addSink("layout", {layoutBegin, layoutWrite, layoutEnd, nullptr});
 }
 
 void loop(uint32_t now) { idryer::PipeReceiver::instance().loop(now); }

@@ -80,7 +80,7 @@ pk::Transition transitionType = pk::Transition::CrossDissolve;
 struct Shown {
   bool item = false;
   uint32_t generation = 0; // какой по счёту пакет ленты
-  screens::Page page = screens::Page::Main;
+  int page = 0;            // номер экрана элемента
   bool gif = false;
   bool operator!=(const Shown &o) const {
     return item != o.item || generation != o.generation || page != o.page || gif != o.gif;
@@ -155,19 +155,7 @@ void drawStatus(LinkState state, uint32_t now) {
   textIn(&BusyRegular5, 0, 25, 128, 7, view.hint, {130, 130, 136});
 }
 
-// Экраны элемента, для которых в пакете есть данные.
-screens::Page nextPage(const feed::Item &item, screens::Page from, bool &wrapped) {
-  for (int p = (int)from + 1; p < screens::kPageCount; ++p)
-    if (screens::available((screens::Page)p, item)) return (screens::Page)p;
-  wrapped = true;
-  return screens::Page::Main;
-}
-
-bool isLastPage(const feed::Item &item, screens::Page page) {
-  bool wrapped = false;
-  nextPage(item, page, wrapped);
-  return wrapped;
-}
+bool isLastPage(const feed::Item &item, int page) { return screens::nextPage(item, page) < 0; }
 
 // Что показывать в этом кадре. Вызывать под замком ленты.
 Shown chooseShown(LinkState state, uint32_t now) {
@@ -175,33 +163,32 @@ Shown chooseShown(LinkState state, uint32_t now) {
   // Пакета на экране нет — берём первый, как только он придёт.
   if (!feed::current().valid) {
     if (!feed::advance(now)) return {};
-    return {true, feed::generation(), screens::Page::Main};
+    return {true, feed::generation(), 0};
   }
-  if (!shown.item) return {true, feed::generation(), screens::Page::Main};
+  if (!shown.item) return {true, feed::generation(), 0};
   // У устройства сменился режим — его пакет показывается вне очереди.
-  if (feed::urgent() && feed::advance(now)) return {true, feed::generation(), screens::Page::Main};
+  if (feed::urgent() && feed::advance(now)) return {true, feed::generation(), 0};
 
   const feed::Item &item = feed::current();
   // Анимация отыграла — первый экран элемента.
   if (shown.gif) {
     if (now - pageSinceMs < kGifMs) return shown;
-    return {true, shown.generation, screens::Page::Main};
+    return {true, shown.generation, 0};
   }
   // На последнем экране элемента следующий пакет запрашивается заранее.
   if (isLastPage(item, shown.page)) feed::wantNext();
   if (now - pageSinceMs < settings::pageMs()) return shown;
 
-  bool wrapped = false;
-  const screens::Page page = nextPage(item, shown.page, wrapped);
-  if (!wrapped) return {true, shown.generation, page};
+  const int page = screens::nextPage(item, shown.page);
+  if (page >= 0) return {true, shown.generation, page};
   // Экраны элемента кончились: следующий элемент, а если он ещё не пришёл —
   // экраны текущего по второму кругу.
   if (feed::advance(now) && feed::current().index == 0) {
     // Начался новый круг ленты: перед ним — анимация, если они есть.
     const char *path = assets::nextPath();
-    if (*path && openGif(path)) return {true, feed::generation(), screens::Page::Main, true};
+    if (*path && openGif(path)) return {true, feed::generation(), 0, true};
   }
-  return {true, feed::generation(), screens::Page::Main};
+  return {true, feed::generation(), 0};
 }
 
 // Яркость и гамма по настройкам меню. Выключенная индикация — яркость 0.

@@ -13,6 +13,10 @@ namespace screens {
 namespace {
 using pk::Rgb;
 
+// Встроенные экраны, в порядке показа.
+enum class Page : uint8_t { Main, Weight, TempChart, HumChart, WeightChart, Details };
+constexpr int kPageCount = 6;
+
 constexpr Rgb kWhite = {255, 255, 255};
 constexpr Rgb kDim = {190, 190, 190};
 constexpr Rgb kGrey = {120, 120, 126};
@@ -260,7 +264,181 @@ void screenDetails(pk::Canvas &c, const View &v, uint32_t now) {
 }
 } // namespace
 
-bool available(Page page, const feed::Item &item) {
+// ── Экраны из конструктора ───────────────────────────────────────────────────
+
+namespace {
+using layout::Field;
+using layout::Kind;
+
+struct Box { int x, y, w, h; };
+
+// Ячейки сетки → пиксели: столбцы по 32 с зазором 1, строки по 11 с зазором 1.
+Box boxOf(const layout::Cell &cell) {
+  return {cell.x * 32, cell.y * 11, cell.w * 32 - (cell.x + cell.w == 4 ? 0 : 1), cell.h * 11 - 1};
+}
+
+const feed::Graph *graphOf(const feed::Item &item, Field field) {
+  switch (field) {
+  case Field::Temp: return &item.graph[feed::GraphTemp];
+  case Field::HeaterTemp: return &item.graph[feed::GraphHeaterTemp];
+  case Field::Hum: return &item.graph[feed::GraphHum];
+  case Field::Weight1: case Field::Weight2: case Field::Weight3: case Field::Weight4:
+  case Field::WeightSum: return &item.graph[feed::GraphWeight];
+  default: return nullptr;
+  }
+}
+
+// Значение поля как текст: подпись, само значение и цвет. has == false —
+// значения в пакете нет, рисуется прочерк.
+struct FieldText {
+  const char *label;
+  char text[10];
+  Rgb color;
+  bool has;
+};
+
+FieldText fieldText(const feed::Item &it, Field field) {
+  FieldText r{"", "--", kOff, false};
+  auto number = [&](const char *label, bool has, float value, const char *unit, Rgb color) {
+    r.label = label;
+    r.has = has;
+    if (has) {
+      snprintf(r.text, sizeof(r.text), "%d%s", (int)lroundf(value), unit);
+      r.color = color;
+    }
+  };
+  auto flag = [&](const char *label, bool has, bool on, const char *yes, const char *no) {
+    r.label = label;
+    r.has = has;
+    if (has) {
+      strlcpy(r.text, on ? yes : no, sizeof(r.text));
+      r.color = on ? kGreen : kOff;
+    }
+  };
+  const int w = (int)field - (int)Field::Weight1;
+  switch (field) {
+  case Field::Temp: number("TEMP", it.hasTemp, it.temp, "C", kOrange); break;
+  case Field::Target: number("TARGET", it.hasTarget, it.target, "C", kDim); break;
+  case Field::Hum: number("RH", it.hasHum, it.hum, "%", kBlue); break;
+  case Field::HeaterTemp: number("HEATER", it.hasHeaterTemp, it.heaterTemp, "C", kRed); break;
+  case Field::Power: number("HEAT", it.hasPower, it.power, "%", it.power > 0 ? kOrange : kOff); break;
+  case Field::Fan: flag("FAN", it.hasFan, it.fan, "ON", "OFF"); break;
+  case Field::Vent: flag("VENT", it.hasVent, it.vent, "OPEN", "SHUT"); break;
+  case Field::Weight1: case Field::Weight2: case Field::Weight3: case Field::Weight4: {
+    static const char *const labels[] = {"W1", "W2", "W3", "W4"};
+    number(labels[w], w < it.weightCount, w < it.weightCount ? it.weight[w] : 0, "", kGreen);
+    break;
+  }
+  case Field::WeightSum: {
+    float total = 0;
+    for (int i = 0; i < it.weightCount; ++i) total += it.weight[i];
+    number("WEIGHT", it.weightCount > 0, total, "", kGreen);
+    break;
+  }
+  default: break;
+  }
+  return r;
+}
+
+void drawCell(pk::Canvas &c, const layout::Cell &cell, const View &v, uint32_t now) {
+  const feed::Item &it = v.item;
+  const Box b = boxOf(cell);
+  char str[12];
+  switch (cell.kind) {
+  case Kind::Name:
+    // У правого края имя прижато вправо, как на встроенных экранах.
+    pk::drawTextBox(c, &BusyRegular7, b.x + 2, b.y + (b.h - 8) / 2, b.w - 3, it.name, kDim,
+                    cell.x + cell.w == 4 ? pk::Align::Right : pk::Align::Left, now);
+    break;
+  case Kind::Mode: {
+    pk::PlateStyle plate;
+    plate.radius = pk::fitRadius(b.w, b.h, 3);
+    plate.fill = modePaint(v, {72, 72, 74}, {44, 44, 46});
+    pk::drawPlate(c, b.x, b.y, b.w, b.h, plate);
+    textIn(c, &BusyBold7, b.x, b.y, b.w, b.h, modeLabel(it.mode), v.active || v.fault ? kWhite : kDim);
+    break;
+  }
+  case Kind::Temp:
+    // Во всю высоту и в полэкрана — крупная плашка встроенного экрана; в
+    // меньшей ячейке — плашка с числом.
+    if (b.h >= 32 && b.w >= 63) {
+      tempPlate(c, v, b.x, b.y, b.w, b.h, now);
+    } else {
+      pk::PlateStyle plate;
+      plate.radius = pk::fitRadius(b.w, b.h, 4);
+      plate.fill = modePaint(v, kIdleTop, kIdleBottom);
+      plate.bevel = 40;
+      pk::drawPlate(c, b.x, b.y, b.w, b.h, plate);
+      if (it.hasTemp) snprintf(str, sizeof(str), "%dC", (int)lroundf(it.temp));
+      else strlcpy(str, "--", sizeof(str));
+      textIn(c, b.h >= 21 ? &BusyBold10 : &BusyBold7, b.x, b.y, b.w, b.h, str, kWhite);
+    }
+    break;
+  case Kind::Value: {
+    const FieldText f = fieldText(it, cell.field);
+    if (b.h >= 21) {
+      textIn(c, &BusyTiny, b.x, b.y, b.w, 7, f.label, kGrey);
+      textIn(c, &BusyBold10, b.x, b.y + 8, b.w, b.h - 8, f.text, f.color);
+    } else {
+      textIn(c, &BusyBold7, b.x, b.y, b.w, b.h, f.text, f.color);
+    }
+    break;
+  }
+  case Kind::Time:
+    if (v.remainMin >= 0) snprintf(str, sizeof(str), "%d:%02d", (int)(v.remainMin / 60), (int)(v.remainMin % 60));
+    else strlcpy(str, "--:--", sizeof(str));
+    textIn(c, b.h >= 21 ? &BusyBold10 : &BusyBold7, b.x, b.y, b.w, b.h, str, v.remainMin >= 0 ? kWhite : kOff);
+    break;
+  case Kind::Elapsed:
+    if (v.elapsedS >= 0) snprintf(str, sizeof(str), "%ld:%02ld", (long)(v.elapsedS / 3600), (long)(v.elapsedS / 60 % 60));
+    else strlcpy(str, "--:--", sizeof(str));
+    textIn(c, b.h >= 21 ? &BusyBold10 : &BusyBold7, b.x, b.y, b.w, b.h, str, v.elapsedS >= 0 ? kWhite : kOff);
+    break;
+  case Kind::Progress: {
+    // Полоса по центру ячейки; без заданной длительности — пустая.
+    const int bh = min(b.h, 6), by = b.y + (b.h - bh) / 2, bw = b.w - 4, bx = b.x + 2;
+    const int fill = v.progress > 0 ? (int)(bw * v.progress) : 0;
+    for (int px = 0; px < bw; ++px)
+      for (int py = 0; py < bh; ++py)
+        c.blend(bx + px, by + py, px < fill ? kOrange : kOff, px < fill ? 255 : 160);
+    break;
+  }
+  case Kind::Chart: {
+    const feed::Graph *g = graphOf(it, cell.field);
+    if (!g || !g->has) break;
+    const bool isTemp = cell.field == Field::Temp;
+    const feed::Graph *second = isTemp && it.graph[feed::GraphHeaterTemp].has ? &it.graph[feed::GraphHeaterTemp] : nullptr;
+    const Rgb color = cell.field == Field::Hum ? kBlue : isTemp ? kOrange
+                    : cell.field == Field::HeaterTemp ? kRed : kGreen;
+    float lo = g->lo, hi = g->hi;
+    if (second) {
+      lo = min(lo, second->lo);
+      hi = max(hi, second->hi);
+    }
+    if (hi - lo < 4) {
+      const float mid = (hi + lo) / 2;
+      lo = mid - 2;
+      hi = mid + 2;
+    }
+    if (second) drawCurve(c, b.x, b.y, b.w, b.h, *second, lo, hi, kRed, false, now);
+    drawCurve(c, b.x, b.y, b.w, b.h, *g, lo, hi, color, true, now);
+    break;
+  }
+  }
+}
+
+// Экран без данных в показ не попадает: график, для которого точек нет.
+bool layoutAvailable(const layout::Screen &screen, const feed::Item &item) {
+  for (int i = 0; i < screen.cellCount; ++i) {
+    const layout::Cell &cell = screen.cells[i];
+    if (cell.kind != Kind::Chart) continue;
+    const feed::Graph *g = graphOf(item, cell.field);
+    if (!g || !g->has) return false;
+  }
+  return true;
+}
+
+bool builtinAvailable(Page page, const feed::Item &item) {
   switch (page) {
   case Page::Weight: return item.weightCount > 0;
   case Page::TempChart: return item.graph[feed::GraphTemp].has;
@@ -270,11 +448,31 @@ bool available(Page page, const feed::Item &item) {
   default: return true;
   }
 }
+} // namespace
 
-void draw(pk::Canvas &canvas, Page page, const feed::Item &item, uint32_t nowMs) {
+int nextPage(const feed::Item &item, int from) {
+  const int custom = layout::count(item.type);
+  if (custom > 0) {
+    for (int p = from + 1; p < custom; ++p)
+      if (layoutAvailable(*layout::screen(item.type, p), item)) return p;
+    return -1;
+  }
+  for (int p = from + 1; p < kPageCount; ++p)
+    if (builtinAvailable((Page)p, item)) return p;
+  return -1;
+}
+
+void draw(pk::Canvas &canvas, int page, const feed::Item &item, uint32_t nowMs) {
   const View v = makeView(item, nowMs);
+  if (layout::count(item.type) > 0) {
+    const layout::Screen *screen = layout::screen(item.type, page);
+    if (!screen) return;
+    for (int i = 0; i < screen->cellCount; ++i) drawCell(canvas, screen->cells[i], v, nowMs);
+    return;
+  }
+
   char value[10];
-  switch (page) {
+  switch ((Page)page) {
   case Page::Weight:
     screenWeight(canvas, v, nowMs);
     break;
