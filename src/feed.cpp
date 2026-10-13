@@ -14,8 +14,9 @@ namespace {
 constexpr uint32_t kRetryMs = 5000;
 // Портал ответил, что показывать нечего: спрашиваем реже.
 constexpr uint32_t kEmptyRetryMs = 15000;
-// Сколько ждать графики после пакета, прежде чем показать его без них.
-constexpr uint32_t kGraphWaitMs = 1500;
+// Сколько ждать остальные сообщения пакета (графики, экраны, участники
+// группы), прежде чем показать его без них.
+constexpr uint32_t kPartsWaitMs = 1500;
 
 iDryer::Link *s_link = nullptr;
 SemaphoreHandle_t s_mutex = nullptr;
@@ -34,8 +35,11 @@ Item &cur() { return s_items[s_current]; }
 Item &next() { return s_items[s_current ^ 1]; }
 
 bool ready(const Item &item, uint32_t now) {
-  return item.valid &&
-         (item.graphsReceived >= item.graphsExpected || now - item.receivedMs >= kGraphWaitMs);
+  if (!item.valid) return false;
+  const bool complete = item.graphsReceived >= item.graphsExpected &&
+                        item.membersReceived >= item.memberCount &&
+                        (!item.screensExpected || item.screensReceived);
+  return complete || now - item.receivedMs >= kPartsWaitMs;
 }
 
 GraphKind graphKind(const char *key) {
@@ -80,11 +84,60 @@ void loop(uint32_t now) {
   s_everRequested = true;
 }
 
+namespace {
+// Значения участника из сообщения display.item.
+void fillMember(Member &m, JsonObjectConst a) {
+  m = Member();
+  strlcpy(m.name, a["name"] | "?", sizeof(m.name));
+  strlcpy(m.type, a["type"] | "", sizeof(m.type));
+  strlcpy(m.mode, a["mode"] | "UNKNOWN", sizeof(m.mode));
+  m.hasTemp = !a["t"].isNull();
+  m.hasTarget = !a["tt"].isNull();
+  m.hasHum = !a["h"].isNull();
+  m.hasHeaterTemp = !a["ht"].isNull();
+  m.hasPower = !a["p"].isNull();
+  m.hasFan = !a["fan"].isNull();
+  m.hasVent = !a["vent"].isNull();
+  m.temp = a["t"] | 0.0f;
+  m.target = a["tt"] | 0.0f;
+  m.hum = a["h"] | 0.0f;
+  m.heaterTemp = a["ht"] | 0.0f;
+  m.power = a["p"] | 0.0f;
+  m.fan = a["fan"] | false;
+  m.vent = a["vent"] | false;
+  for (JsonVariantConst w : a["w"].as<JsonArrayConst>()) {
+    if (m.weightCount >= kMaxWeights) break;
+    m.weight[m.weightCount++] = w | 0.0f;
+  }
+  m.elapsedS = a["el"] | -1;
+  m.durationMin = a["dur"] | -1;
+}
+
+// Пакет, к которому относится сообщение с этим курсором: следующий или, если
+// тот уже на экране, текущий.
+Item *itemOf(const char *cursor) {
+  if (next().valid && strcmp(next().cursor, cursor) == 0) return &next();
+  if (cur().valid && strcmp(cur().cursor, cursor) == 0) return &cur();
+  return nullptr;
+}
+} // namespace
+
 void onItem(JsonObjectConst args) {
   const char *cursor = args["cur"] | "";
-  JsonArrayConst members = args["items"];
+  const uint8_t member = args["m"] | 0;
   lock();
-  s_ringEmpty = !*cursor || members.size() == 0;
+  // Остальные участники группы дописываются в уже начатый пакет.
+  if (member > 0) {
+    Item *item = itemOf(cursor);
+    if (item && member < kMaxMembers && member < item->memberCount) {
+      fillMember(item->extra[member - 1], args);
+      ++item->membersReceived;
+    }
+    unlock();
+    return;
+  }
+
+  s_ringEmpty = !*cursor || (args["n"] | 0) == 0;
   if (s_ringEmpty) {
     cur().valid = false;
     next().valid = false;
@@ -92,40 +145,35 @@ void onItem(JsonObjectConst args) {
     return;
   }
 
-  // Экран показывает одного участника; остальные — для экранов групп.
-  JsonObjectConst m = members[0];
   Item &item = next();
   item = Item();
+  fillMember(item, args);
   s_urgent = args["ev"] | false;
   item.valid = true;
   item.receivedMs = millis();
   strlcpy(item.cursor, cursor, sizeof(item.cursor));
   item.index = args["i"] | 0;
-  strlcpy(item.id, m["id"] | "", sizeof(item.id));
-  strlcpy(item.name, m["name"] | "?", sizeof(item.name));
-  strlcpy(item.type, m["type"] | "", sizeof(item.type));
-  strlcpy(item.mode, m["mode"] | "UNKNOWN", sizeof(item.mode));
-  item.hasTemp = !m["t"].isNull();
-  item.hasTarget = !m["tt"].isNull();
-  item.hasHum = !m["h"].isNull();
-  item.hasHeaterTemp = !m["ht"].isNull();
-  item.hasPower = !m["p"].isNull();
-  item.hasFan = !m["fan"].isNull();
-  item.hasVent = !m["vent"].isNull();
-  item.temp = m["t"] | 0.0f;
-  item.target = m["tt"] | 0.0f;
-  item.hum = m["h"] | 0.0f;
-  item.heaterTemp = m["ht"] | 0.0f;
-  item.power = m["p"] | 0.0f;
-  item.fan = m["fan"] | false;
-  item.vent = m["vent"] | false;
-  for (JsonVariantConst w : m["w"].as<JsonArrayConst>()) {
-    if (item.weightCount >= kMaxWeights) break;
-    item.weight[item.weightCount++] = w | 0.0f;
+  item.memberCount = constrain((int)(args["mc"] | 1), 1, kMaxMembers);
+  item.membersReceived = 1;
+  item.graphsExpected = args["g"] | 0;
+  item.screensExpected = (args["sc"] | 0) > 0;
+  unlock();
+}
+
+void onScreens(JsonObjectConst args) {
+  lock();
+  Item *item = itemOf(args["cur"] | "");
+  if (item) {
+    // Экраны приходят порциями: o — номер первого экрана в порции, t — всего.
+    if ((args["o"] | 0) == 0) item->screenCount = item->screensSeen = 0;
+    for (JsonVariantConst text : args["s"].as<JsonArrayConst>()) {
+      ++item->screensSeen;
+      if (item->screenCount >= layout::kMaxScreens) continue;
+      // Негодное описание пропускается; остальные экраны показываются.
+      if (layout::parse(text | "", item->screens[item->screenCount])) ++item->screenCount;
+    }
+    item->screensReceived = item->screensSeen >= (args["t"] | 0);
   }
-  item.elapsedS = m["el"] | -1;
-  item.durationMin = m["dur"] | -1;
-  item.graphsExpected = m["g"] | 0;
   unlock();
 }
 
@@ -135,11 +183,7 @@ void onGraph(JsonObjectConst args) {
   if (kind == kGraphCount || (args["m"] | 0) != 0) return;
 
   lock();
-  // График относится к пакету с тем же курсором: к следующему или, если тот
-  // уже на экране, к текущему.
-  const char *cursor = args["cur"] | "";
-  Item *item = next().valid && strcmp(next().cursor, cursor) == 0 ? &next()
-             : cur().valid && strcmp(cur().cursor, cursor) == 0 ? &cur() : nullptr;
+  Item *item = itemOf(args["cur"] | "");
   if (item) {
     Graph &g = item->graph[kind];
     size_t length = 0;

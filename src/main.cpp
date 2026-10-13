@@ -288,6 +288,7 @@ void onInvoke(JsonObjectConst data) {
   if (settings::handleInvoke(action)) return;
   if (strcmp(action, "display.item") == 0) feed::onItem(data["args"]);
   else if (strcmp(action, "display.graph") == 0) feed::onGraph(data["args"]);
+  else if (strcmp(action, "display.screens") == 0) feed::onScreens(data["args"]);
   else if (strcmp(action, "display.asset.delete") == 0) assets::onDelete(data["args"]);
 }
 } // namespace

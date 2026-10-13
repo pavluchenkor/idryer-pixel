@@ -5,6 +5,7 @@
 
 #include <BusyBold10.h>
 #include <BusyBold7.h>
+#include <BusyRegular5.h>
 #include <BusyRegular7.h>
 #include <BusySuperscript7.h>
 #include <BusyTiny.h>
@@ -34,19 +35,19 @@ constexpr int kRowY[3] = {0, 11, 22};
 
 // То, что экранам нужно знать о камере, в готовом для показа виде.
 struct View {
-  const feed::Item &item;
+  const feed::Member &item;
   bool active, fault;
   float progress;              // 0…1; меньше нуля — длительность не задана
   int32_t elapsedS, remainMin; // меньше нуля — неизвестно
 };
 
-View makeView(const feed::Item &item, uint32_t now) {
+View makeView(const feed::Member &item, uint32_t receivedMs, uint32_t now) {
   View v{item};
   v.active = feed::isActive(item.mode);
   v.fault = strcmp(item.mode, "FAULT") == 0;
   // Между пакетами время сессии досчитывается на панели.
   v.elapsedS = item.elapsedS < 0 ? -1
-             : item.elapsedS + (v.active ? (int32_t)((now - item.receivedMs) / 1000) : 0);
+             : item.elapsedS + (v.active ? (int32_t)((now - receivedMs) / 1000) : 0);
   v.progress = -1;
   v.remainMin = -1;
   if (v.active && v.elapsedS >= 0 && item.durationMin > 0) {
@@ -249,7 +250,7 @@ void chartScreen(pk::Canvas &c, const View &v, const char *label, const char *va
 
 // Подробности: четыре значения с подписями.
 void screenDetails(pk::Canvas &c, const View &v, uint32_t now) {
-  const feed::Item &it = v.item;
+  const feed::Member &it = v.item;
   char str[8];
   statusPlate(c, v, 0, kRowY[0], 63);
   nameCell(c, v, now);
@@ -267,15 +268,9 @@ void screenDetails(pk::Canvas &c, const View &v, uint32_t now) {
 // ── Экраны из конструктора ───────────────────────────────────────────────────
 
 namespace {
+using layout::Box;
 using layout::Field;
 using layout::Kind;
-
-struct Box { int x, y, w, h; };
-
-// Ячейки сетки → пиксели: столбцы по 32 с зазором 1, строки по 11 с зазором 1.
-Box boxOf(const layout::Cell &cell) {
-  return {cell.x * 32, cell.y * 11, cell.w * 32 - (cell.x + cell.w == 4 ? 0 : 1), cell.h * 11 - 1};
-}
 
 const feed::Graph *graphOf(const feed::Item &item, Field field) {
   switch (field) {
@@ -297,7 +292,7 @@ struct FieldText {
   bool has;
 };
 
-FieldText fieldText(const feed::Item &it, Field field) {
+FieldText fieldText(const feed::Member &it, Field field) {
   FieldText r{"", "--", kOff, false};
   auto number = [&](const char *label, bool has, float value, const char *unit, Rgb color) {
     r.label = label;
@@ -340,92 +335,119 @@ FieldText fieldText(const feed::Item &it, Field field) {
   return r;
 }
 
-// Текст элемента заданным размером: 1 — мелкий, 2 — средний, 3 — крупный,
-// 0 — по ячейке. Подпись занимает верхнюю строку. Не помещается по ширине или
-// высоте — размер уменьшается. То же правило у предпросмотра на портале.
-void sizedText(pk::Canvas &c, const Box &b, const char *text, Rgb color, uint8_t size,
-               const char *label = nullptr, int8_t showLabel = -1) {
-  int s = size ? size : (b.h >= 21 ? 2 : 1);
-  const bool withLabel = label && *label && (showLabel < 0 ? (b.h >= 21 && s <= 2) : showLabel > 0);
+Rgb rgbOf(const layout::Color &c) { return {c.r, c.g, c.b}; }
+
+// Заливка плашки: на цвет накладывается маска яркости — сверху светлее, книзу
+// темнее. depth 0…9 — глубина маски; 5 — как у встроенных экранов.
+pk::Paint maskPaint(Rgb base, uint8_t depth) {
+  return pk::Paint::gradient(pk::lighten(base, min(255, 4 * depth)), pk::darken(base, min(255, 23 * depth)),
+                             pk::Dir::Vertical);
+}
+
+// Текст элемента. Размер: 1 — мелкий, 2 — средний, 3 — крупный, 0 — по ячейке.
+// Подпись занимает верхнюю строку. Не помещается по ширине или высоте — размер
+// уменьшается, до самого мелкого шрифта. То же правило у предпросмотра на
+// портале (frontend-v2/src/components/device/pixel/render.ts).
+void sizedText(pk::Canvas &c, const Box &b, const char *text, Rgb color, const layout::Cell &cell,
+               const char *label = nullptr) {
+  int s = cell.size ? cell.size : (b.h >= 21 ? 2 : 1);
+  const bool withLabel = label && *label && (cell.label < 0 ? (b.h >= 21 && s <= 2) : cell.label > 0) && b.h >= 15;
   const int top = withLabel ? b.y + 8 : b.y;
   const int height = withLabel ? b.h - 8 : b.h;
-  auto fontOf = [](int n) { return n == 1 ? &BusyBold7 : &BusyBold10; };
+  auto fontOf = [](int n) { return n <= 0 ? &BusyRegular5 : n == 1 ? &BusyBold7 : &BusyBold10; };
   auto scaleOf = [](int n) -> uint8_t { return n == 3 ? 2 : 1; };
-  while (s > 1) {
+  while (s > 0) {
     const pk::TextBounds m = pk::measureText(fontOf(s), text, scaleOf(s));
     if (m.width <= b.w - 2 && m.height <= height) break;
     --s;
   }
-  if (withLabel) textIn(c, &BusyTiny, b.x, b.y, b.w, 7, label, kGrey);
+  const pk::Align align = cell.align == 0 ? pk::Align::Left : cell.align == 2 ? pk::Align::Right : pk::Align::Center;
+  if (withLabel) textIn(c, &BusyTiny, b.x + 1, b.y, b.w - 2, 7, label, kGrey, align);
   const pk::TextBounds m = pk::measureText(fontOf(s), text, scaleOf(s));
-  pk::drawText(c, fontOf(s), b.x + (b.w - m.width) / 2, top + (height - m.height) / 2, text, color, 255, 0,
-               scaleOf(s));
+  const int left = cell.align == 0 ? b.x + 1 : cell.align == 2 ? b.x + b.w - 1 - m.width : b.x + (b.w - m.width) / 2;
+  pk::drawText(c, fontOf(s), left, top + (height - m.height) / 2, text, color, 255, 0, scaleOf(s));
 }
 
-void drawCell(pk::Canvas &c, const layout::Cell &cell, const View &v, uint32_t now) {
-  const feed::Item &it = v.item;
-  const Box b = boxOf(cell);
+void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed::Item &item, uint32_t now) {
+  // Значения берутся у участника, которому назначена ячейка; графики есть
+  // только у первого.
+  const feed::Member &it = item.member(cell.member);
+  const View v = makeView(it, item.receivedMs, now);
+  const Box b = layout::boxOf(cell, rows);
+  const Rgb custom = rgbOf(cell.color);
   char str[12];
   switch (cell.kind) {
   case Kind::Name:
-    // У правого края имя прижато вправо, как на встроенных экранах.
-    pk::drawTextBox(c, &BusyRegular7, b.x + 2, b.y + (b.h - 8) / 2, b.w - 3, it.name, kDim,
-                    cell.x + cell.w == 4 ? pk::Align::Right : pk::Align::Left, now);
+    // Длинное имя идёт бегущей строкой. У правого края прижато вправо.
+    pk::drawTextBox(c, b.h >= 10 ? &BusyRegular7 : &BusyRegular5, b.x + 2, b.y + max(0, (b.h - 8) / 2), b.w - 3,
+                    it.name, cell.hasColor ? custom : kDim,
+                    cell.align == 0 ? pk::Align::Left : cell.align == 2 || cell.x + cell.w == 4 ? pk::Align::Right
+                                                                                             : pk::Align::Center,
+                    now);
     break;
   case Kind::Mode: {
     pk::PlateStyle plate;
     plate.radius = pk::fitRadius(b.w, b.h, 3);
-    plate.fill = modePaint(v, {72, 72, 74}, {44, 44, 46});
+    // Свой цвет — у работающего устройства; простой и ошибка остаются узнаваемыми.
+    plate.fill = cell.hasColor && v.active && !v.fault ? maskPaint(custom, cell.depth)
+                                                      : modePaint(v, {72, 72, 74}, {44, 44, 46});
     pk::drawPlate(c, b.x, b.y, b.w, b.h, plate);
-    textIn(c, &BusyBold7, b.x, b.y, b.w, b.h, modeLabel(it.mode), v.active || v.fault ? kWhite : kDim);
+    layout::Cell text = cell;
+    text.size = b.h >= 10 ? 1 : 0;
+    text.label = 0;
+    sizedText(c, b, modeLabel(it.mode), v.active || v.fault ? kWhite : kDim, text);
     break;
   }
   case Kind::Temp:
     // Во всю высоту и в полэкрана — крупная плашка встроенного экрана; в
     // меньшей ячейке — плашка с числом.
-    if (b.h >= 32 && b.w >= 63) {
+    if (b.h >= 32 && b.w >= 63 && !cell.hasColor) {
       tempPlate(c, v, b.x, b.y, b.w, b.h, now);
     } else {
       pk::PlateStyle plate;
       plate.radius = pk::fitRadius(b.w, b.h, 4);
-      plate.fill = modePaint(v, kIdleTop, kIdleBottom);
+      plate.fill = cell.hasColor && !v.fault ? maskPaint(custom, cell.depth) : modePaint(v, kIdleTop, kIdleBottom);
       plate.bevel = 40;
       pk::drawPlate(c, b.x, b.y, b.w, b.h, plate);
       if (it.hasTemp) snprintf(str, sizeof(str), "%dC", (int)lroundf(it.temp));
       else strlcpy(str, "--", sizeof(str));
-      textIn(c, b.h >= 21 ? &BusyBold10 : &BusyBold7, b.x, b.y, b.w, b.h, str, kWhite);
+      layout::Cell text = cell;
+      if (!text.size) text.size = b.h >= 32 ? 3 : b.h >= 15 ? 2 : 1;
+      text.label = 0;
+      sizedText(c, b, str, kWhite, text);
     }
     break;
   case Kind::Value: {
     const FieldText f = fieldText(it, cell.field);
-    sizedText(c, b, f.text, f.color, cell.size, f.label, cell.label);
+    sizedText(c, b, f.text, cell.hasColor && f.has ? custom : f.color, cell, f.label);
     break;
   }
   case Kind::Time:
     if (v.remainMin >= 0) snprintf(str, sizeof(str), "%d:%02d", (int)(v.remainMin / 60), (int)(v.remainMin % 60));
     else strlcpy(str, "--:--", sizeof(str));
-    sizedText(c, b, str, v.remainMin >= 0 ? kWhite : kOff, cell.size);
+    sizedText(c, b, str, v.remainMin < 0 ? kOff : cell.hasColor ? custom : kWhite, cell);
     break;
   case Kind::Elapsed:
     if (v.elapsedS >= 0) snprintf(str, sizeof(str), "%ld:%02ld", (long)(v.elapsedS / 3600), (long)(v.elapsedS / 60 % 60));
     else strlcpy(str, "--:--", sizeof(str));
-    sizedText(c, b, str, v.elapsedS >= 0 ? kWhite : kOff, cell.size);
+    sizedText(c, b, str, v.elapsedS < 0 ? kOff : cell.hasColor ? custom : kWhite, cell);
     break;
   case Kind::Progress: {
     // Полоса по центру ячейки; без заданной длительности — пустая.
     const int bh = min(b.h, 6), by = b.y + (b.h - bh) / 2, bw = b.w - 4, bx = b.x + 2;
     const int fill = v.progress > 0 ? (int)(bw * v.progress) : 0;
+    const Rgb color = cell.hasColor ? custom : kOrange;
     for (int px = 0; px < bw; ++px)
       for (int py = 0; py < bh; ++py)
-        c.blend(bx + px, by + py, px < fill ? kOrange : kOff, px < fill ? 255 : 160);
+        c.blend(bx + px, by + py, px < fill ? color : kOff, px < fill ? 255 : 160);
     break;
   }
   case Kind::Chart: {
-    const feed::Graph *g = graphOf(it, cell.field);
+    const feed::Graph *g = graphOf(item, cell.field);
     if (!g || !g->has) break;
     const bool isTemp = cell.field == Field::Temp;
-    const feed::Graph *second = isTemp && it.graph[feed::GraphHeaterTemp].has ? &it.graph[feed::GraphHeaterTemp] : nullptr;
-    const Rgb color = cell.field == Field::Hum ? kBlue : isTemp ? kOrange
+    const feed::Graph *second = isTemp && item.graph[feed::GraphHeaterTemp].has ? &item.graph[feed::GraphHeaterTemp] : nullptr;
+    const Rgb color = cell.hasColor ? custom : cell.field == Field::Hum ? kBlue : isTemp ? kOrange
                     : cell.field == Field::HeaterTemp ? kRed : kGreen;
     float lo = g->lo, hi = g->hi;
     if (second) {
@@ -468,10 +490,9 @@ bool builtinAvailable(Page page, const feed::Item &item) {
 } // namespace
 
 int nextPage(const feed::Item &item, int from) {
-  const int custom = layout::count(item.id, item.type);
-  if (custom > 0) {
-    for (int p = from + 1; p < custom; ++p)
-      if (layoutAvailable(*layout::screen(item.id, item.type, p), item)) return p;
+  if (item.screenCount > 0) {
+    for (int p = from + 1; p < item.screenCount; ++p)
+      if (layoutAvailable(item.screens[p], item)) return p;
     return -1;
   }
   for (int p = from + 1; p < kPageCount; ++p)
@@ -480,13 +501,13 @@ int nextPage(const feed::Item &item, int from) {
 }
 
 void draw(pk::Canvas &canvas, int page, const feed::Item &item, uint32_t nowMs) {
-  const View v = makeView(item, nowMs);
-  if (layout::count(item.id, item.type) > 0) {
-    const layout::Screen *screen = layout::screen(item.id, item.type, page);
-    if (!screen) return;
-    for (int i = 0; i < screen->cellCount; ++i) drawCell(canvas, screen->cells[i], v, nowMs);
+  if (item.screenCount > 0) {
+    if (page < 0 || page >= item.screenCount) return;
+    const layout::Screen &screen = item.screens[page];
+    for (int i = 0; i < screen.cellCount; ++i) drawCell(canvas, screen.cells[i], screen.rows, item, nowMs);
     return;
   }
+  const View v = makeView(item, item.receivedMs, nowMs);
 
   char value[10];
   switch ((Page)page) {

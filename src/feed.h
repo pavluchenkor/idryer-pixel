@@ -6,9 +6,12 @@
 // Лента: кольцо показа устройств владельца.
 //
 // Панель о других устройствах сама ничего не знает. Она просит у портала
-// следующий элемент кольца (топик display/request) и получает пакет: значения
-// (invoke display.item) и графики за сессию (invoke display.graph). Из одного
-// пакета рисуются все экраны элемента. В памяти — два пакета: тот, что на
+// следующий элемент кольца (топик display/request) и получает пакет:
+//   display.item     значения участника элемента (одного устройства); у
+//                    группы — по сообщению на участника
+//   display.graph    графики за сессию (для первого участника)
+//   display.screens  экраны из конструктора для этого элемента
+// Из пакета рисуются все экраны элемента. В памяти — два пакета: тот, что на
 // экране, и следующий.
 //
 // Пакеты пишет основной цикл (обработчик команды), читает поток отрисовки,
@@ -18,11 +21,15 @@
 #include <ArduinoJson.h>
 #include <iDryer.h>
 
+#include "layout.h"
+
 namespace feed {
 
 // Ширина графика на экране, в точках. Портал сжимает сессию до этого числа.
 constexpr int kGraphPoints = 95;
 constexpr int kMaxWeights = 4;
+// Участников в группе (однотипные устройства на одном экране).
+constexpr int kMaxMembers = 4;
 // Пакет без обновлений дольше этого считается устаревшим и не показывается.
 constexpr uint32_t kStaleMs = 5 * 60 * 1000;
 
@@ -37,11 +44,8 @@ struct Graph {
   float at(int i) const { return lo + (hi - lo) * points[i] / 255.0f; }
 };
 
-struct Item {
-  bool valid = false;
-  char cursor[48] = ""; // имя элемента в кольце; возвращается порталу в запросе
-  char id[40] = "";     // устройство на портале
-  uint8_t index = 0;    // номер элемента в кольце; 0 — начало нового круга
+// Значения одного устройства (камеры).
+struct Member {
   char name[21] = "";
   char type[14] = "";
   char mode[18] = "";
@@ -53,9 +57,27 @@ struct Item {
   float weight[kMaxWeights] = {};
   int32_t elapsedS = -1;    // прошло с начала сессии на момент получения
   int32_t durationMin = -1; // заданная длительность
+};
+
+// Элемент кольца: первый участник — сам элемент, остальные — у группы.
+struct Item : Member {
+  bool valid = false;
+  char cursor[48] = ""; // имя элемента в кольце; возвращается порталу в запросе
+  uint8_t index = 0;    // номер элемента в кольце; 0 — начало нового круга
   uint32_t receivedMs = 0;
+  uint8_t memberCount = 1, membersReceived = 0;
+  Member extra[kMaxMembers - 1];
   uint8_t graphsExpected = 0, graphsReceived = 0;
   Graph graph[kGraphCount];
+  // Экраны из конструктора. Нет — показываются встроенные.
+  bool screensExpected = false, screensReceived = false;
+  uint8_t screenCount = 0, screensSeen = 0;
+  layout::Screen screens[layout::kMaxScreens];
+
+  // Участник по номеру; несуществующий — первый.
+  const Member &member(int i) const {
+    return i > 0 && i < memberCount ? extra[i - 1] : *this;
+  }
 };
 
 // Режимы, в которых устройство работает, а не ждёт.
@@ -67,9 +89,10 @@ void loop(uint32_t nowMs);
 void lock();
 void unlock();
 
-// Обработчики действий display.item и display.graph.
+// Обработчики действий display.item, display.graph и display.screens.
 void onItem(JsonObjectConst args);
 void onGraph(JsonObjectConst args);
+void onScreens(JsonObjectConst args);
 
 // Дальше — только между lock() и unlock().
 
