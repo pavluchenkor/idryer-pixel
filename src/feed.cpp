@@ -23,9 +23,12 @@ Item s_items[2];
 uint8_t s_current = 0; // индекс показываемого пакета; второй — следующий
 uint32_t s_generation = 0;
 bool s_wantNext = false;
+bool s_urgent = false;
 bool s_ringEmpty = false;
+// Между запросами всегда пауза, что бы портал ни ответил: без неё панель,
+// получив «показывать нечего», переспрашивала бы без остановки.
 uint32_t s_lastRequestMs = 0;
-bool s_requested = false;
+bool s_everRequested = false;
 
 Item &cur() { return s_items[s_current]; }
 Item &next() { return s_items[s_current ^ 1]; }
@@ -57,10 +60,7 @@ void lock() { xSemaphoreTake(s_mutex, portMAX_DELAY); }
 void unlock() { xSemaphoreGive(s_mutex); }
 
 void loop(uint32_t now) {
-  if (!s_link->isOnline()) {
-    s_requested = false;
-    return;
-  }
+  if (!s_link->isOnline()) return;
 
   char after[sizeof(Item::cursor)] = "";
   lock();
@@ -71,20 +71,19 @@ void loop(uint32_t now) {
   const uint32_t retry = s_ringEmpty ? kEmptyRetryMs : kRetryMs;
   unlock();
 
-  if (!need || (s_requested && now - s_lastRequestMs < retry)) return;
+  if (!need || (s_everRequested && now - s_lastRequestMs < retry)) return;
   StaticJsonDocument<128> doc;
   doc["after"] = after;
   doc["points"] = kGraphPoints;
   s_link->mqttClient()->publishProduct("display/request", doc);
   s_lastRequestMs = now;
-  s_requested = true;
+  s_everRequested = true;
 }
 
 void onItem(JsonObjectConst args) {
   const char *cursor = args["cur"] | "";
   JsonArrayConst members = args["items"];
   lock();
-  s_requested = false;
   s_ringEmpty = !*cursor || members.size() == 0;
   if (s_ringEmpty) {
     cur().valid = false;
@@ -97,6 +96,7 @@ void onItem(JsonObjectConst args) {
   JsonObjectConst m = members[0];
   Item &item = next();
   item = Item();
+  s_urgent = args["ev"] | false;
   item.valid = true;
   item.receivedMs = millis();
   strlcpy(item.cursor, cursor, sizeof(item.cursor));
@@ -155,6 +155,7 @@ void onGraph(JsonObjectConst args) {
 
 const Item &current() { return cur(); }
 uint32_t generation() { return s_generation; }
+bool urgent() { return s_urgent; }
 void wantNext() { s_wantNext = true; }
 
 bool advance(uint32_t now) {
@@ -162,6 +163,7 @@ bool advance(uint32_t now) {
   cur().valid = false;
   s_current ^= 1;
   s_wantNext = false;
+  s_urgent = false;
   ++s_generation;
   return true;
 }

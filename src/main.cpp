@@ -32,6 +32,10 @@ using pk::Rgb;
 const iDryer::Config kConfig = {
     .deviceType = iDryer::DeviceType::Pixel,
     .unitsCount = 1,
+    // Датчиков у панели нет, телеметрию слать незачем. Отключить её в ядре
+    // нельзя, поэтому период — раз в час.
+    .telemetryPeriodMs = 3600000,
+    .telemetryPeriodIdleMs = 3600000,
     .hardwareVersion = PIXEL_BOARD_NAME,
     .firmwareVersion = PIXEL_FW_VERSION,
     .model = "iDryer Pixel",
@@ -150,6 +154,8 @@ Shown chooseShown(LinkState state, uint32_t now) {
     return {true, feed::generation(), screens::Page::Main};
   }
   if (!shown.item) return {true, feed::generation(), screens::Page::Main};
+  // У устройства сменился режим — его пакет показывается вне очереди.
+  if (feed::urgent() && feed::advance(now)) return {true, feed::generation(), screens::Page::Main};
 
   const feed::Item &item = feed::current();
   // На последнем экране элемента следующий пакет запрашивается заранее.

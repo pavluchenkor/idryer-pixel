@@ -65,7 +65,18 @@ const client = mqtt.connect(env.MQTT_URL, {
 });
 client.on("error", (e) => console.log("mqtt:", e.message));
 
-const startedAt = Date.now();
+let startedAt = Date.now();
+// Режим переключается файлом tools/.stand_mode: «idle» — простой, иначе
+// сушка. Так проверяется показ вне очереди.
+let drying = true;
+const modePath = join(here, ".stand_mode");
+function readMode() {
+  const wanted = !(existsSync(modePath) && readFileSync(modePath, "utf8").trim() === "idle");
+  if (wanted === drying) return;
+  drying = wanted;
+  if (drying) startedAt = Date.now();
+  console.log("режим:", drying ? "DRYING" : "IDLE");
+}
 const durationMin = 240;
 const send = (suffix, body, opts = {}) => client.publish(topic(suffix), JSON.stringify(body), { qos: 1, ...opts });
 
@@ -76,19 +87,38 @@ client.on("connect", () => {
     deviceType: "dryer", model: name,
     units: [{ unitId: 0, capabilities: { heater: true, fan: true, servo: true, air_temp: true, air_humidity: true, heater_temp: true, weight: true } }],
   });
+  // Манифест карточки: что устройство измеряет. По нему портал решает,
+  // какие поля отдавать панели.
+  send("card", {
+    v: 1,
+    entities: [
+      { id: "temp", type: "sensor", device_class: "temperature", unit: "°C", source: "telemetry", path: "units[0].temperature" },
+      { id: "humidity", type: "sensor", device_class: "humidity", unit: "%", source: "telemetry", path: "units[0].humidity" },
+      { id: "heater_temp", type: "sensor", device_class: "heater_temp", unit: "°C", source: "telemetry", path: "units[0].heaterTemp" },
+      { id: "power", type: "sensor", device_class: "power", unit: "%", source: "telemetry", path: "units[0].heaterPower" },
+      { id: "fan", type: "binary_sensor", device_class: "fan", source: "telemetry", path: "units[0].fanStatus" },
+      { id: "servo", type: "binary_sensor", device_class: "servo", source: "telemetry", path: "units[0].servoOpen" },
+    ],
+  }, { retain: true });
   tick();
-  setInterval(tick, periodMs);
+  // Таймер заводится один раз: при переподключении новый не нужен, иначе
+  // сообщения пойдут вдвое чаще и портал сочтёт их флудом.
+  if (!timer) timer = setInterval(tick, periodMs);
 });
+let timer = null;
 
 function tick() {
+  readMode();
   const s = (Date.now() - startedAt) / 1000;
   const ramp = Math.min(1, s / 60); // разогрев за минуту
   const temperature = 26 + 29 * ramp + (ramp >= 1 ? 1.2 * Math.sin(s / 9) : 0);
   const heaterTemp = 28 + 52 * ramp + 4 * Math.sin(s / 5);
   const humidity = 12 + 30 * Math.exp(-s / 240) + 0.4 * Math.sin(s / 4);
   send("status", {
-    units: [{ unitId: "U1", mode: "DRYING", sessionNum: Math.floor(startedAt / 1000) % 100000,
-              target: { temperature: 55, duration: durationMin }, elapsedTime: Math.floor(s / 60) }],
+    units: [drying
+      ? { unitId: "U1", mode: "DRYING", sessionNum: Math.floor(startedAt / 1000) % 100000,
+          target: { temperature: 55, duration: durationMin }, elapsedTime: Math.floor(s / 60) }
+      : { unitId: "U1", mode: "IDLE" }],
   }, { retain: true });
   send("telemetry", {
     units: [{ unitId: "U1", temperature, humidity, heaterTemp,
