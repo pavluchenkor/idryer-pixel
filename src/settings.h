@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 Ruslan Pavluchenko
+
+#pragma once
+
+// Настройки панели — стандартное меню устройства iDryer.
+// Описание меню — src/menu/menu.yaml, файлы src/menu/menu_* генерируются
+// из него при сборке. Значения хранятся в NVS; портал и приложение получают
+// меню целиком (config) и изменения (config/delta).
+
+#include <iDryer.h>
+
+namespace settings {
+
+// То, что нужно отрисовке. Читается из потока отрисовки.
+struct Display {
+  bool on;                // индикация включена
+  uint8_t brightnessPct;  // яркость по шкале 0…100 %, уже с учётом блока питания
+};
+
+// Загрузить меню из NVS и подключить команды get_config / set к ядру.
+// Вызывать до link.begin().
+void begin(iDryer::Link &link);
+
+// Отложенная публикация меню. Вызывать из loop().
+void loop();
+
+// Обработка invoke device.getConfig. Возвращает true, если действие принято.
+bool handleInvoke(const char *action);
+
+Display display();
+// Меняется при каждом изменении настроек экрана: по нему отрисовка узнаёт,
+// что яркость нужно применить заново.
+uint32_t displayRevision();
+
+} // namespace settings

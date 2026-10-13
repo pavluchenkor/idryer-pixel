@@ -24,6 +24,7 @@
 
 #include "feed.h"
 #include "screens.h"
+#include "settings.h"
 
 namespace {
 using pk::Rgb;
@@ -38,7 +39,6 @@ const iDryer::Config kConfig = {
 iDryer::Link s_link(kConfig);
 
 constexpr uint32_t kFrameMs = 33;          // 30 кадров/с
-constexpr uint8_t kBrightnessPercent = 40; // % шкалы; шкала — в platformio.ini
 constexpr uint32_t kPageMs = 6000;         // время показа одного экрана
 
 // Состояние связи: что устройство ждёт от пользователя или от сети.
@@ -151,10 +151,30 @@ Shown chooseShown(LinkState state, uint32_t now) {
   return shown;
 }
 
+// Яркость и гамма по настройкам меню. Выключенная индикация — яркость 0.
+void applyDisplaySettings() {
+  const settings::Display d = settings::display();
+  const uint8_t brightness = d.on ? d.brightnessPct : 0;
+  panelSetBrightnessPercent(display, brightness);
+  gammaTable.generateForBrightness(brightness);
+}
+
 void renderTask(void *) {
   TickType_t wake = xTaskGetTickCount();
+  uint32_t appliedRevision = settings::displayRevision();
   for (;;) {
     const uint32_t now = millis();
+    if (settings::displayRevision() != appliedRevision) {
+      appliedRevision = settings::displayRevision();
+      applyDisplaySettings();
+    }
+    // Индикация выключена: панель погашена, рисовать нечего.
+    if (!settings::display().on) {
+      canvas.clear();
+      canvas.present(display, gammaTable.lut);
+      vTaskDelayUntil(&wake, pdMS_TO_TICKS(kFrameMs));
+      continue;
+    }
     const LinkState state = currentState();
 
     feed::lock();
@@ -194,19 +214,25 @@ void renderTask(void *) {
 
 // Команды портала. Лента приходит действием display.device.
 void onInvoke(JsonObjectConst data) {
-  if (strcmp(data["action"] | "", "display.device") == 0) feed::onDevice(data["args"]);
+  const char *action = data["action"] | "";
+  if (settings::handleInvoke(action)) return;
+  if (strcmp(action, "display.device") == 0) feed::onDevice(data["args"]);
 }
 } // namespace
 
 void setup() {
   Serial.begin(115200);
 
-  display = panelCreate();
-  panelSetBrightnessPercent(display, kBrightnessPercent);
-  gammaTable.generateForBrightness(kBrightnessPercent);
+  // До любых обращений к NVS: иначе Arduino пишет настройки Wi-Fi в NVS
+  // во время привязки и конфликтует с открытым хранилищем меню.
+  WiFi.persistent(false);
 
   feed::begin();
   s_link.begin();
+  settings::begin(s_link);
+  display = panelCreate();
+  applyDisplaySettings();
+
   // Отвязка в приложении или на портале: ядро стирает секрет и снова ждёт привязки.
   s_link.onCommand("revoke", [](JsonObjectConst) { s_link.handleRevoke(); });
   s_link.onCommand("invoke", onInvoke);
@@ -217,4 +243,5 @@ void setup() {
 
 void loop() {
   s_link.loop();
+  settings::loop();
 }

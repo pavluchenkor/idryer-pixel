@@ -1,0 +1,92 @@
+# ===========================================
+# iDryer Pixel: меню устройства
+# Источник для сгенерированных файлов меню (src/menu/menu_*).
+#
+# Правила:
+# - units_count — предпоследний пункт
+# - language — последний пункт
+# ===========================================
+
+- id: root
+  type: submenu
+  title: { ru: "IDRYER PIXEL", en: "IDRYER PIXEL" }
+  children:
+
+    # ─── ЭКРАН ─────────────────────────────────────────────
+    - id: display
+      type: submenu
+      title: { ru: "ЭКРАН", en: "DISPLAY" }
+      children:
+
+        # Выключенная индикация гасит панель; связь и приём данных продолжаются.
+        - id: display_on
+          type: toggle
+          title: { ru: "ИНДИКАЦИЯ", en: "DISPLAY ON" }
+          vtype: bool
+          bind: display_on
+          persist: true
+          scope: global
+          default: true
+
+        - id: brightness
+          type: value
+          title: { ru: "ЯРКОСТЬ", en: "BRIGHTNESS" }
+          unit: { ru: "%", en: "%" }
+          vtype: uint8
+          min: 0
+          max: 100
+          step: 5
+          bind: brightness
+          persist: true
+          scope: global
+          default: 40
+
+        # Мощность блока питания 5 В. Яркость ограничивается так, чтобы панель
+        # не потребляла больше.
+        - id: psu_w
+          type: value
+          title: { ru: "МОЩНОСТЬ БП", en: "PSU POWER" }
+          unit: { ru: "Вт", en: "W" }
+          vtype: uint16
+          min: 5
+          max: 100
+          step: 5
+          bind: psu_w
+          persist: true
+          scope: global
+          default: 20
+
+    # ─── Стандартный переключатель ядра: игнор внешних команд ────────────
+    - id: ignore_external_cmd
+      type: toggle
+      title: { ru: "ИГНОР. ВНЕШ. КОМАНД", en: "IGNOR EXT CMD" }
+      vtype: bool
+      bind: ign_ext_cmd
+      role: system.ignore_external_cmd
+      persist: true
+      scope: global
+      default: false
+
+    - id: units_count
+      type: value
+      title: { ru: "КОЛ-ВО ЮНИТОВ", en: "UNITS" }
+      vtype: uint8
+      min: 1
+      max: 1
+      step: 1
+      bind: units_count
+      persist: true
+      scope: global
+      default: 1
+
+    - id: language
+      type: value
+      title: { ru: "ЯЗЫК", en: "LANGUAGE" }
+      vtype: uint8
+      min: 0
+      max: 1
+      step: 1
+      bind: language
+      persist: true
+      scope: global
+      default: 1
