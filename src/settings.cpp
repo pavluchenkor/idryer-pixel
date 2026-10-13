@@ -134,6 +134,12 @@ void loop() {
   }
 }
 
+void setDisplayOn(bool on) {
+  menu_apply_by_bind("display_on", on ? 1.0f : 0.0f);
+  ++s_revision;
+  publishDelta(MENU_DISPLAY_ON);
+}
+
 bool handleInvoke(const char *action) {
   if (strcmp(action, "device.getConfig") != 0) return false;
   s_publishPending = true;

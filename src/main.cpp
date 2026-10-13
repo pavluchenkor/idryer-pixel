@@ -212,6 +212,26 @@ void renderTask(void *) {
   }
 }
 
+// Карточка устройства: включение и выключение панели. Состояние карточка
+// берёт из режима юнита: панель включена — LIGHT_ANIMATION, выключена — IDLE.
+void cardDisplayOn(uint8_t, JsonObjectConst) { settings::setDisplayOn(true); }
+void cardDisplayOff(uint8_t, JsonObjectConst) { settings::setDisplayOn(false); }
+
+void declareCard() {
+  auto &card = s_link.card();
+  card.action("display_on", "LIGHT_ANIMATION", cardDisplayOn)
+      .name("ru", "Включить").name("en", "Turn on");
+  card.action("display_off", "IDLE", cardDisplayOff)
+      .name("ru", "Выключить").name("en", "Turn off");
+}
+
+// Режим юнита следует за настройкой индикации, откуда бы её ни изменили:
+// с карточки или из меню. Смену режима ядро публикует само.
+void syncUnitMode() {
+  s_link.status.mode[0] = settings::display().on ? iDryer::UnitMode::LightAnimation
+                                                 : iDryer::UnitMode::Idle;
+}
+
 // Команды портала. Лента приходит действием display.device.
 void onInvoke(JsonObjectConst data) {
   const char *action = data["action"] | "";
@@ -236,6 +256,8 @@ void setup() {
   // Отвязка в приложении или на портале: ядро стирает секрет и снова ждёт привязки.
   s_link.onCommand("revoke", [](JsonObjectConst) { s_link.handleRevoke(); });
   s_link.onCommand("invoke", onInvoke);
+  declareCard();
+  syncUnitMode();
 
   stateSinceMs = millis();
   xTaskCreatePinnedToCore(renderTask, "render", 8192, nullptr, 2, nullptr, 1);
@@ -244,4 +266,5 @@ void setup() {
 void loop() {
   s_link.loop();
   settings::loop();
+  syncUnitMode();
 }

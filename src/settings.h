@@ -25,6 +25,10 @@ void begin(iDryer::Link &link);
 // Отложенная публикация меню. Вызывать из loop().
 void loop();
 
+// Включить или выключить индикацию: значение сохраняется в меню, портал
+// получает изменение. Используется действиями карточки.
+void setDisplayOn(bool on);
+
 // Обработка invoke device.getConfig. Возвращает true, если действие принято.
 bool handleInvoke(const char *action);
 
