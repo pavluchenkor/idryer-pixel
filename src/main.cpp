@@ -11,10 +11,12 @@
 
 #include <Arduino.h>
 #include <WiFi.h>
+#include <new>
 #include <iDryer.h>
 
 #include <pixel_board.h>
 #include <pixelkit.h>
+#include <pixelkit_gif.h>
 #include <pixelkit_transition.h>
 
 #include <BusyBold10.h>
@@ -22,6 +24,7 @@
 #include <BusyRegular5.h>
 #include <BusyRegular7.h>
 
+#include "assets.h"
 #include "feed.h"
 #include "screens.h"
 #include "settings.h"
@@ -71,16 +74,37 @@ bool inTransition = false;
 uint32_t transitionStartMs = 0;
 pk::Transition transitionType = pk::Transition::CrossDissolve;
 
-// Что сейчас на экране: состояние связи или экран элемента ленты.
-// item == false — состояние связи.
+// Что сейчас на экране: состояние связи, экран элемента ленты или анимация.
+// item == false — состояние связи. Анимация показывается перед первым
+// экраном элемента, с которого начинается новый круг ленты.
 struct Shown {
   bool item = false;
   uint32_t generation = 0; // какой по счёту пакет ленты
   screens::Page page = screens::Page::Main;
+  bool gif = false;
   bool operator!=(const Shown &o) const {
-    return item != o.item || generation != o.generation || page != o.page;
+    return item != o.item || generation != o.generation || page != o.page || gif != o.gif;
   }
 };
+constexpr uint32_t kGifMs = 8000; // время показа анимации
+// Проигрыватель занимает около 37 КБ, поэтому живёт в куче только пока
+// анимация на экране. Не хватило памяти — анимация пропускается.
+pk::GifPlayer *gifPlayer = nullptr;
+
+bool openGif(const char *path) {
+  gifPlayer = new (std::nothrow) pk::GifPlayer();
+  if (gifPlayer && gifPlayer->open(path)) return true;
+  delete gifPlayer;
+  gifPlayer = nullptr;
+  return false;
+}
+
+void closeGif() {
+  if (!gifPlayer) return;
+  gifPlayer->close();
+  delete gifPlayer;
+  gifPlayer = nullptr;
+}
 Shown shown;
 uint32_t pageSinceMs = 0;
 
@@ -158,6 +182,11 @@ Shown chooseShown(LinkState state, uint32_t now) {
   if (feed::urgent() && feed::advance(now)) return {true, feed::generation(), screens::Page::Main};
 
   const feed::Item &item = feed::current();
+  // Анимация отыграла — первый экран элемента.
+  if (shown.gif) {
+    if (now - pageSinceMs < kGifMs) return shown;
+    return {true, shown.generation, screens::Page::Main};
+  }
   // На последнем экране элемента следующий пакет запрашивается заранее.
   if (isLastPage(item, shown.page)) feed::wantNext();
   if (now - pageSinceMs < settings::pageMs()) return shown;
@@ -167,7 +196,11 @@ Shown chooseShown(LinkState state, uint32_t now) {
   if (!wrapped) return {true, shown.generation, page};
   // Экраны элемента кончились: следующий элемент, а если он ещё не пришёл —
   // экраны текущего по второму кругу.
-  feed::advance(now);
+  if (feed::advance(now) && feed::current().index == 0) {
+    // Начался новый круг ленты: перед ним — анимация, если они есть.
+    const char *path = assets::nextPath();
+    if (*path && openGif(path)) return {true, feed::generation(), screens::Page::Main, true};
+  }
   return {true, feed::generation(), screens::Page::Main};
 }
 
@@ -212,12 +245,16 @@ void renderTask(void *) {
       pageSinceMs = now;
       transitionStartMs = now;
       inTransition = true;
-    } else if (turn) {
+    } else if (turn && !shown.gif) {
       pageSinceMs = now;
     }
+    if (!shown.gif) closeGif();
 
     canvas.clear();
-    if (shown.item) screens::draw(canvas, shown.page, feed::current(), now);
+    if (shown.gif && gifPlayer) {
+      gifPlayer->update(now);
+      gifPlayer->draw(canvas);
+    } else if (shown.item) screens::draw(canvas, shown.page, feed::current(), now);
     else drawStatus(shownState, now);
     feed::unlock();
 
@@ -257,6 +294,7 @@ void onInvoke(JsonObjectConst data) {
   if (settings::handleInvoke(action)) return;
   if (strcmp(action, "display.item") == 0) feed::onItem(data["args"]);
   else if (strcmp(action, "display.graph") == 0) feed::onGraph(data["args"]);
+  else if (strcmp(action, "display.asset.delete") == 0) assets::onDelete(data["args"]);
 }
 } // namespace
 
@@ -270,6 +308,7 @@ void setup() {
   feed::begin(s_link);
   s_link.begin();
   settings::begin(s_link);
+  assets::begin(s_link);
   display = panelCreate();
   applyDisplaySettings();
 
@@ -298,5 +337,6 @@ void loop() {
   s_link.loop();
   settings::loop();
   feed::loop(millis());
+  assets::loop(millis());
   syncUnitMode();
 }

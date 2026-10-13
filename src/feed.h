@@ -40,6 +40,7 @@ struct Graph {
 struct Item {
   bool valid = false;
   char cursor[48] = ""; // имя элемента в кольце; возвращается порталу в запросе
+  uint8_t index = 0;    // номер элемента в кольце; 0 — начало нового круга
   char name[21] = "";
   char type[14] = "";
   char mode[18] = "";
