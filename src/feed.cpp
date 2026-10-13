@@ -101,6 +101,7 @@ void onItem(JsonObjectConst args) {
   item.receivedMs = millis();
   strlcpy(item.cursor, cursor, sizeof(item.cursor));
   item.index = args["i"] | 0;
+  strlcpy(item.id, m["id"] | "", sizeof(item.id));
   strlcpy(item.name, m["name"] | "?", sizeof(item.name));
   strlcpy(item.type, m["type"] | "", sizeof(item.type));
   strlcpy(item.mode, m["mode"] | "UNKNOWN", sizeof(item.mode));

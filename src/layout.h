@@ -12,16 +12,20 @@
 //   {"v":1,"screens":[{"for":"DRYER","cells":[
 //     {"x":0,"y":0,"w":2,"h":3,"k":"temp"},
 //     {"x":2,"y":0,"w":2,"h":1,"k":"name"},
-//     {"x":2,"y":1,"w":1,"h":1,"k":"value","f":"h"}, … ]}]}
+//     {"x":2,"y":1,"w":1,"h":1,"k":"value","f":"h","s":2,"l":false}, … ]}]}
+// s — размер текста (value, time, elapsed), l — подпись над значением (value);
+// без них размер и подпись подбираются по ячейке.
 //
-// Если для типа устройства в описании есть экраны, они показываются вместо
-// встроенных; нет — работают встроенные.
+// Поле "for" говорит, кому экран: конкретному устройству (его id на портале),
+// типу устройства ("DRYER") или любому ("*"). Для элемента ленты берутся
+// экраны самого точного уровня, на котором они есть: устройство → тип → любое.
+// Нет нигде — работают встроенные экраны.
 
 #include <Arduino.h>
 
 namespace layout {
 
-constexpr int kMaxScreens = 8;
+constexpr int kMaxScreens = 16;
 constexpr int kMaxCells = 12;
 
 // Элемент ячейки.
@@ -46,10 +50,12 @@ struct Cell {
   uint8_t x, y, w, h; // в ячейках сетки: x 0…3, y 0…2
   Kind kind;
   Field field;
+  uint8_t size;  // размер текста: 1 — мелкий, 2 — средний, 3 — крупный; 0 — по ячейке
+  int8_t label;  // подпись над значением: 1 — показывать, 0 — скрыть, -1 — по ячейке
 };
 
 struct Screen {
-  char type[14]; // тип устройства на портале; "*" — любое
+  char target[40]; // id устройства, тип устройства или "*" — любое
   uint8_t cellCount;
   Cell cells[kMaxCells];
 };
@@ -58,8 +64,8 @@ struct Screen {
 // приёма нового файла. Нет файла или он негоден — экранов из конструктора нет.
 void load();
 
-// Экраны для типа устройства: сколько и какой по счёту.
-int count(const char *deviceType);
-const Screen *screen(const char *deviceType, int index);
+// Экраны для элемента ленты: сколько и какой по счёту.
+int count(const char *deviceId, const char *deviceType);
+const Screen *screen(const char *deviceId, const char *deviceType, int index);
 
 } // namespace layout

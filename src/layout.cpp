@@ -25,8 +25,18 @@ constexpr FieldName kFields[] = {
     {"w3", Field::Weight3}, {"w4", Field::Weight4}, {"w", Field::WeightSum},
 };
 
-bool matches(const Screen &s, const char *type) {
-  return strcmp(s.type, "*") == 0 || strcmp(s.type, type) == 0;
+int countFor(const char *target) {
+  int n = 0;
+  for (int i = 0; i < s_count; ++i)
+    if (strcmp(s_screens[i].target, target) == 0) ++n;
+  return n;
+}
+
+// Самый точный уровень, на котором для элемента есть экраны.
+const char *targetOf(const char *id, const char *type) {
+  if (*id && countFor(id) > 0) return id;
+  if (*type && countFor(type) > 0) return type;
+  return "*";
 }
 } // namespace
 
@@ -34,15 +44,18 @@ void load() {
   s_count = 0;
   File file = LittleFS.open("/layout.json", "r");
   if (!file) return;
-  DynamicJsonDocument doc(8192);
-  const DeserializationError err = deserializeJson(doc, file);
-  file.close();
-  if (err || (doc["v"] | 0) != 1) return;
-
-  for (JsonObjectConst js : doc["screens"].as<JsonArrayConst>()) {
-    if (s_count >= kMaxScreens) break;
+  // Файл разбирается по одному экрану: целиком описание на 16 экранов заняло
+  // бы в памяти десятки килобайт, а экран — около двух.
+  if (!file.find("\"v\":1") || !file.find("\"screens\":[")) {
+    file.close();
+    return;
+  }
+  DynamicJsonDocument doc(3072);
+  do {
+    if (s_count >= kMaxScreens || deserializeJson(doc, file)) break;
+    JsonObjectConst js = doc.as<JsonObjectConst>();
     Screen &screen = s_screens[s_count];
-    strlcpy(screen.type, js["for"] | "*", sizeof(screen.type));
+    strlcpy(screen.target, js["for"] | "*", sizeof(screen.target));
     screen.cellCount = 0;
     for (JsonObjectConst jc : js["cells"].as<JsonArrayConst>()) {
       if (screen.cellCount >= kMaxCells) break;
@@ -62,22 +75,23 @@ void load() {
       cell.field = Field::None;
       for (const FieldName &f : kFields)
         if (strcmp(f.name, field) == 0) cell.field = f.field;
+      cell.size = jc["s"] | 0;
+      if (cell.size > 3) cell.size = 0;
+      cell.label = jc["l"].isNull() ? -1 : (jc["l"].as<bool>() ? 1 : 0);
       screen.cells[screen.cellCount++] = cell;
     }
     if (screen.cellCount > 0) ++s_count;
-  }
+  } while (file.findUntil(",", "]"));
+  file.close();
+  Serial.printf("[LAYOUT] screens loaded: %d\n", s_count);
 }
 
-int count(const char *type) {
-  int n = 0;
-  for (int i = 0; i < s_count; ++i)
-    if (matches(s_screens[i], type)) ++n;
-  return n;
-}
+int count(const char *id, const char *type) { return countFor(targetOf(id, type)); }
 
-const Screen *screen(const char *type, int index) {
+const Screen *screen(const char *id, const char *type, int index) {
+  const char *target = targetOf(id, type);
   for (int i = 0; i < s_count; ++i)
-    if (matches(s_screens[i], type) && index-- == 0) return &s_screens[i];
+    if (strcmp(s_screens[i].target, target) == 0 && index-- == 0) return &s_screens[i];
   return nullptr;
 }
 

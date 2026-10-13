@@ -13,6 +13,7 @@
 #include <WiFi.h>
 #include <new>
 #include <iDryer.h>
+#include <platform/arduino/EspTouchProvisioner.h>
 
 #include <pixel_board.h>
 #include <pixelkit.h>
@@ -48,7 +49,7 @@ iDryer::Link s_link(kConfig);
 constexpr uint32_t kFrameMs = 33;          // 30 кадров/с
 
 // Состояние связи: что устройство ждёт от пользователя или от сети.
-enum class LinkState : uint8_t { WifiSetup, Unbound, Connecting, Online };
+enum class LinkState : uint8_t { WifiSetup, WifiConnecting, Unbound, Connecting, Online };
 
 struct StateView {
   const char *title;
@@ -58,6 +59,7 @@ struct StateView {
 
 constexpr StateView kStateViews[] = {
     {"WI-FI SETUP", "OPEN THE IDRYER APP", {10, 132, 255}},
+    {"CONNECTING", "WI-FI", {110, 110, 118}},
     {"NOT LINKED", "ADD DEVICE IN THE APP", {255, 159, 10}},
     {"CONNECTING", "PORTAL.IDRYER.ORG", {110, 110, 118}},
     {"ONLINE", "WAITING FOR DATA", {48, 209, 88}},
@@ -68,7 +70,7 @@ pk::Canvas canvas;
 pk::Canvas fromCanvas; // снимок прежнего экрана на время перехода
 PanelGamma gammaTable;
 
-LinkState shownState = LinkState::WifiSetup;
+LinkState shownState = LinkState::WifiConnecting;
 uint32_t stateSinceMs = 0;
 bool inTransition = false;
 uint32_t transitionStartMs = 0;
@@ -108,9 +110,14 @@ void closeGif() {
 Shown shown;
 uint32_t pageSinceMs = 0;
 
+// Ядро ждёт пароль сети из приложения. Не то же самое, что «Wi-Fi ещё не
+// подключён»: при каждой загрузке сеть подключается несколько секунд, и
+// экран настройки в это время не нужен.
+volatile bool wifiSetupActive = false;
+
 LinkState currentState() {
   if (s_link.isOnline()) return LinkState::Online;
-  if (WiFi.status() != WL_CONNECTED) return LinkState::WifiSetup;
+  if (WiFi.status() != WL_CONNECTED) return wifiSetupActive ? LinkState::WifiSetup : LinkState::WifiConnecting;
   return s_link.isBound() ? LinkState::Connecting : LinkState::Unbound;
 }
 
@@ -302,6 +309,12 @@ void setup() {
   // Отвязка в приложении или на портале: ядро стирает секрет и снова ждёт привязки.
   s_link.onCommand("revoke", [](JsonObjectConst) { s_link.handleRevoke(); });
   s_link.onCommand("invoke", onInvoke);
+
+  // Режим настройки сети — из ядра. Если он уже начался внутри begin(),
+  // колбэк вызывается сразу при регистрации.
+  auto &provisioner = idryer::EspTouchProvisioner::instance();
+  provisioner.onNotice([](void *, idryer::EspTouchProvisioner::Notice) { wifiSetupActive = true; }, nullptr);
+  provisioner.onConnected([](void *) { wifiSetupActive = false; }, nullptr);
   declareCard();
   syncUnitMode();
 

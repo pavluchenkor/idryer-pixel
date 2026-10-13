@@ -340,6 +340,28 @@ FieldText fieldText(const feed::Item &it, Field field) {
   return r;
 }
 
+// Текст элемента заданным размером: 1 — мелкий, 2 — средний, 3 — крупный,
+// 0 — по ячейке. Подпись занимает верхнюю строку. Не помещается по ширине или
+// высоте — размер уменьшается. То же правило у предпросмотра на портале.
+void sizedText(pk::Canvas &c, const Box &b, const char *text, Rgb color, uint8_t size,
+               const char *label = nullptr, int8_t showLabel = -1) {
+  int s = size ? size : (b.h >= 21 ? 2 : 1);
+  const bool withLabel = label && *label && (showLabel < 0 ? (b.h >= 21 && s <= 2) : showLabel > 0);
+  const int top = withLabel ? b.y + 8 : b.y;
+  const int height = withLabel ? b.h - 8 : b.h;
+  auto fontOf = [](int n) { return n == 1 ? &BusyBold7 : &BusyBold10; };
+  auto scaleOf = [](int n) -> uint8_t { return n == 3 ? 2 : 1; };
+  while (s > 1) {
+    const pk::TextBounds m = pk::measureText(fontOf(s), text, scaleOf(s));
+    if (m.width <= b.w - 2 && m.height <= height) break;
+    --s;
+  }
+  if (withLabel) textIn(c, &BusyTiny, b.x, b.y, b.w, 7, label, kGrey);
+  const pk::TextBounds m = pk::measureText(fontOf(s), text, scaleOf(s));
+  pk::drawText(c, fontOf(s), b.x + (b.w - m.width) / 2, top + (height - m.height) / 2, text, color, 255, 0,
+               scaleOf(s));
+}
+
 void drawCell(pk::Canvas &c, const layout::Cell &cell, const View &v, uint32_t now) {
   const feed::Item &it = v.item;
   const Box b = boxOf(cell);
@@ -376,23 +398,18 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, const View &v, uint32_t n
     break;
   case Kind::Value: {
     const FieldText f = fieldText(it, cell.field);
-    if (b.h >= 21) {
-      textIn(c, &BusyTiny, b.x, b.y, b.w, 7, f.label, kGrey);
-      textIn(c, &BusyBold10, b.x, b.y + 8, b.w, b.h - 8, f.text, f.color);
-    } else {
-      textIn(c, &BusyBold7, b.x, b.y, b.w, b.h, f.text, f.color);
-    }
+    sizedText(c, b, f.text, f.color, cell.size, f.label, cell.label);
     break;
   }
   case Kind::Time:
     if (v.remainMin >= 0) snprintf(str, sizeof(str), "%d:%02d", (int)(v.remainMin / 60), (int)(v.remainMin % 60));
     else strlcpy(str, "--:--", sizeof(str));
-    textIn(c, b.h >= 21 ? &BusyBold10 : &BusyBold7, b.x, b.y, b.w, b.h, str, v.remainMin >= 0 ? kWhite : kOff);
+    sizedText(c, b, str, v.remainMin >= 0 ? kWhite : kOff, cell.size);
     break;
   case Kind::Elapsed:
     if (v.elapsedS >= 0) snprintf(str, sizeof(str), "%ld:%02ld", (long)(v.elapsedS / 3600), (long)(v.elapsedS / 60 % 60));
     else strlcpy(str, "--:--", sizeof(str));
-    textIn(c, b.h >= 21 ? &BusyBold10 : &BusyBold7, b.x, b.y, b.w, b.h, str, v.elapsedS >= 0 ? kWhite : kOff);
+    sizedText(c, b, str, v.elapsedS >= 0 ? kWhite : kOff, cell.size);
     break;
   case Kind::Progress: {
     // Полоса по центру ячейки; без заданной длительности — пустая.
@@ -451,10 +468,10 @@ bool builtinAvailable(Page page, const feed::Item &item) {
 } // namespace
 
 int nextPage(const feed::Item &item, int from) {
-  const int custom = layout::count(item.type);
+  const int custom = layout::count(item.id, item.type);
   if (custom > 0) {
     for (int p = from + 1; p < custom; ++p)
-      if (layoutAvailable(*layout::screen(item.type, p), item)) return p;
+      if (layoutAvailable(*layout::screen(item.id, item.type, p), item)) return p;
     return -1;
   }
   for (int p = from + 1; p < kPageCount; ++p)
@@ -464,8 +481,8 @@ int nextPage(const feed::Item &item, int from) {
 
 void draw(pk::Canvas &canvas, int page, const feed::Item &item, uint32_t nowMs) {
   const View v = makeView(item, nowMs);
-  if (layout::count(item.type) > 0) {
-    const layout::Screen *screen = layout::screen(item.type, page);
+  if (layout::count(item.id, item.type) > 0) {
+    const layout::Screen *screen = layout::screen(item.id, item.type, page);
     if (!screen) return;
     for (int i = 0; i < screen->cellCount; ++i) drawCell(canvas, screen->cells[i], v, nowMs);
     return;

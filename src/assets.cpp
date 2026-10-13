@@ -79,7 +79,7 @@ void sinkEnd(bool ok, void *) {
 // ── Описание экранов из конструктора (вид груза «layout») ────────────────────
 constexpr char kLayoutPath[] = "/layout.json";
 constexpr char kLayoutPart[] = "/layout.part";
-constexpr uint32_t kLayoutMaxBytes = 8192;
+constexpr uint32_t kLayoutMaxBytes = 16384;
 File s_layoutPart;
 
 bool layoutBegin(const char *, uint32_t size, void *) {
