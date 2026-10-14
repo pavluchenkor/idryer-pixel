@@ -5,9 +5,9 @@
 
 namespace layout {
 namespace {
-// Строки сетки: начало и высота, в пикселях. Зазор между строками — пиксель.
+// Строки сетки: начало и высота, в пикселях. Зазоров нет — отступ делает плашка.
 constexpr uint8_t kRowY[5][4] = {{}, {}, {0, 16}, {0, 11, 22}, {0, 8, 16, 24}};
-constexpr uint8_t kRowH[5][4] = {{}, {}, {15, 16}, {10, 10, 10}, {7, 7, 7, 8}};
+constexpr uint8_t kRowH[5][4] = {{}, {}, {16, 16}, {11, 11, 10}, {8, 8, 8, 8}};
 
 bool kindOf(char c, Kind &kind) {
   switch (c) {
@@ -111,6 +111,7 @@ bool parse(const char *text, Screen &out) {
         else if (key == 'a' && value <= 2) cell.align = value;
         else if (key == 'd') cell.depth = value;
         else if (key == 'b' && value <= 2) cell.back = value;
+        else if (key == 'r') cell.modeColor = value != 0;
       }
     }
     out.cells[out.cellCount++] = cell;
@@ -122,7 +123,7 @@ bool parse(const char *text, Screen &out) {
 Box boxOf(const Cell &cell, uint8_t rows) {
   const uint8_t last = cell.y + cell.h - 1;
   const int y = kRowY[rows][cell.y];
-  return {cell.x * 32, y, cell.w * 32 - (cell.x + cell.w == 4 ? 0 : 1), kRowY[rows][last] + kRowH[rows][last] - y};
+  return {cell.x * 32, y, cell.w * 32, kRowY[rows][last] + kRowH[rows][last] - y};
 }
 
 } // namespace layout

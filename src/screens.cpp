@@ -347,6 +347,16 @@ pk::Paint maskPaint(Rgb base, uint8_t depth) {
                              pk::Dir::Vertical);
 }
 
+// Плашка не доходит на пиксель до соседа справа и снизу: сетка без зазоров,
+// отступ делает сама плашка. У края экрана — до края.
+Box plateBox(const Box &b, const layout::Cell &cell, uint8_t rows) {
+  return {b.x, b.y, b.w - (cell.x + cell.w < 4 ? 1 : 0), b.h - (cell.y + cell.h < rows ? 1 : 0)};
+}
+
+// Цвет по режиму: в работе оранжевый, в простое серый, при ошибке красный.
+Rgb modeFlat(const View &v) { return v.fault ? Rgb{192, 42, 34} : v.active ? Rgb{209, 98, 5} : Rgb{58, 58, 60}; }
+Rgb modeText(const View &v) { return v.fault ? kRed : v.active ? kOrange : kGrey; }
+
 // Утверждённые шрифты панели по возрастанию: номер — то, что задаёт
 // конструктор (s1…s8). Тот же набор у предпросмотра на портале.
 struct FontStep {
@@ -381,8 +391,11 @@ void drawIcon(pk::Canvas &c, const idryer::PixelIcon &icon, int left, int top, R
       if (icon.rows[iy] & (0x8000 >> ix)) c.blend(left + ix, top + iy, color, 255);
 }
 
-void sizedText(pk::Canvas &c, const Box &box, const char *text, Rgb color, const layout::Cell &cell,
+void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, const layout::Cell &cell,
                const char *label = nullptr) {
+  // На плашке текст дышит: пиксель сверху и снизу. 7-пиксельные шрифты на
+  // 8-пиксельной плашке не помещаются — берётся следующий меньший.
+  const Box box = cell.back == 1 ? Box{cellBox.x, cellBox.y + 1, cellBox.w, cellBox.h - 2} : cellBox;
   // Иконка слева от числа заменяет текстовую подпись: текст занимает остаток ширины.
   const idryer::PixelIcon *icon = cell.icon[0] ? idryer::pixelIconOf(cell.icon) : nullptr;
   const Box b = icon ? Box{box.x + icon->width + 3, box.y, box.w - icon->width - 3, box.h} : box;
@@ -417,20 +430,22 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
   // фон, а текст, полоса и кривая — белые. Заливка на пиксель шире и ниже
   // ячейки — закрывает зазор, соседние залитые ячейки сливаются.
   const bool back = cell.back != 0;
+  const Box pb = plateBox(b, cell, rows);
   if (back) {
-    const Rgb base = cell.hasColor ? custom : Rgb{58, 58, 60};
     if (cell.back == 1) {
       pk::PlateStyle plate;
-      plate.radius = pk::fitRadius(b.w, b.h, 3);
-      plate.fill = maskPaint(base, cell.depth);
-      pk::drawPlate(c, b.x, b.y, b.w, b.h, plate);
+      plate.radius = pk::fitRadius(pb.w, pb.h, 3);
+      plate.fill = cell.modeColor ? modePaint(v, {72, 72, 74}, {44, 44, 46})
+                                  : maskPaint(cell.hasColor ? custom : Rgb{58, 58, 60}, cell.depth);
+      pk::drawPlate(c, pb.x, pb.y, pb.w, pb.h, plate);
     } else {
-      for (int py = 0; py <= b.h; ++py)
-        for (int px = 0; px <= b.w; ++px) c.blend(b.x + px, b.y + py, base, 255);
+      const Rgb base = cell.modeColor ? modeFlat(v) : cell.hasColor ? custom : Rgb{58, 58, 60};
+      for (int py = 0; py < b.h; ++py)
+        for (int px = 0; px < b.w; ++px) c.blend(b.x + px, b.y + py, base, 255);
     }
   }
-  const bool hasFore = back || cell.hasColor;
-  const Rgb fore = back ? kWhite : custom;
+  const bool hasFore = back || cell.hasColor || cell.modeColor;
+  const Rgb fore = back ? kWhite : cell.modeColor ? modeText(v) : custom;
   char str[12];
   switch (cell.kind) {
   case Kind::Name: {
@@ -456,7 +471,7 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
       // Свой цвет — у работающего устройства; простой и ошибка остаются узнаваемыми.
       plate.fill = cell.hasColor && v.active && !v.fault ? maskPaint(custom, cell.depth)
                                                         : modePaint(v, {72, 72, 74}, {44, 44, 46});
-      pk::drawPlate(c, b.x, b.y, b.w, b.h, plate);
+      pk::drawPlate(c, pb.x, pb.y, pb.w, pb.h, plate);
     }
     layout::Cell text = cell;
     if (!text.size) text.size = b.h >= 10 ? 5 : 2;
@@ -468,14 +483,14 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
     // Во всю высоту и в полэкрана — крупная плашка встроенного экрана; в
     // меньшей ячейке — плашка с числом.
     if (b.h >= 32 && b.w >= 63 && !cell.hasColor && !back) {
-      tempPlate(c, v, b.x, b.y, b.w, b.h, now);
+      tempPlate(c, v, pb.x, pb.y, pb.w, pb.h, now);
     } else {
       if (!back) {
         pk::PlateStyle plate;
         plate.radius = pk::fitRadius(b.w, b.h, 4);
         plate.fill = cell.hasColor && !v.fault ? maskPaint(custom, cell.depth) : modePaint(v, kIdleTop, kIdleBottom);
         plate.bevel = 40;
-        pk::drawPlate(c, b.x, b.y, b.w, b.h, plate);
+        pk::drawPlate(c, pb.x, pb.y, pb.w, pb.h, plate);
       }
       if (it.hasTemp) snprintf(str, sizeof(str), "%dC", (int)lroundf(it.temp));
       else strlcpy(str, "--", sizeof(str));
