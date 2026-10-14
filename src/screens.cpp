@@ -374,16 +374,34 @@ uint8_t fitFont(uint8_t wanted, const Box &b, int height, const char *text) {
 
 // Текст элемента. Подпись занимает верхнюю строку. То же правило у
 // предпросмотра на портале (frontend-v2/src/components/device/pixel/render.ts).
-void sizedText(pk::Canvas &c, const Box &b, const char *text, Rgb color, const layout::Cell &cell,
+// Иконка из набора контракта в натуральную величину.
+void drawIcon(pk::Canvas &c, const idryer::PixelIcon &icon, int left, int top, Rgb color) {
+  for (int iy = 0; iy < icon.height; ++iy)
+    for (int ix = 0; ix < icon.width; ++ix)
+      if (icon.rows[iy] & (0x8000 >> ix)) c.blend(left + ix, top + iy, color, 255);
+}
+
+void sizedText(pk::Canvas &c, const Box &box, const char *text, Rgb color, const layout::Cell &cell,
                const char *label = nullptr) {
-  const uint8_t wanted = cell.size ? cell.size : autoFont(b);
-  const bool withLabel = label && *label && (cell.label < 0 ? (b.h >= 21 && wanted <= 7) : cell.label > 0) && b.h >= 15;
+  // Иконка слева от числа заменяет текстовую подпись: текст занимает остаток ширины.
+  const idryer::PixelIcon *icon = cell.icon[0] ? idryer::pixelIconOf(cell.icon) : nullptr;
+  const Box b = icon ? Box{box.x + icon->width + 3, box.y, box.w - icon->width - 3, box.h} : box;
+  const uint8_t wanted = cell.size ? cell.size : autoFont(box);
+  const bool withLabel = !icon && label && *label && (cell.label < 0 ? (b.h >= 21 && wanted <= 7) : cell.label > 0) && b.h >= 15;
   const int top = withLabel ? b.y + 8 : b.y;
   const int height = withLabel ? b.h - 8 : b.h;
   const FontStep f = kFonts[fitFont(wanted, b, height, text)];
   const pk::Align align = cell.align == 0 ? pk::Align::Left : cell.align == 2 ? pk::Align::Right : pk::Align::Center;
   if (withLabel) textIn(c, &BusyTiny, b.x + 1, b.y, b.w - 2, 7, label, kGrey, align);
   const pk::TextBounds m = pk::measureText(f.font, text, f.scale);
+  if (icon) {
+    // Иконка и число — одно целое: выравнивается вместе, иконка вплотную слева.
+    const int groupW = icon->width + 2 + m.width;
+    const int groupLeft = cell.align == 0 ? box.x + 1 : cell.align == 2 ? box.x + box.w - 1 - groupW : box.x + (box.w - groupW) / 2;
+    drawIcon(c, *icon, groupLeft, box.y + (box.h - icon->height) / 2, color);
+    pk::drawText(c, f.font, groupLeft + icon->width + 2, top + (height - m.height) / 2, text, color, 255, 0, f.scale);
+    return;
+  }
   const int left = cell.align == 0 ? b.x + 1 : cell.align == 2 ? b.x + b.w - 1 - m.width : b.x + (b.w - m.width) / 2;
   pk::drawText(c, f.font, left, top + (height - m.height) / 2, text, color, 255, 0, f.scale);
 }
@@ -493,19 +511,10 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
     break;
   }
   case Kind::Icon: {
-    // Иконка из набора контракта, по центру ячейки; увеличивается вдвое, если
-    // помещается. Цвет — ячейки, иначе белый.
+    // Иконка из набора контракта, в натуральную величину по центру ячейки. Цвет — ячейки, иначе белый.
     const idryer::PixelIcon *icon = idryer::pixelIconOf(cell.icon);
     if (!icon) break;
-    const int scale = min(2, max(1, min((b.w - 2) / icon->width, b.h / icon->height)));
-    const int left = b.x + (b.w - icon->width * scale) / 2, top = b.y + (b.h - icon->height * scale) / 2;
-    const Rgb color = hasFore ? fore : kWhite;
-    for (int iy = 0; iy < icon->height; ++iy)
-      for (int ix = 0; ix < icon->width; ++ix) {
-        if (!(icon->rows[iy] & (0x8000 >> ix))) continue;
-        for (int sy = 0; sy < scale; ++sy)
-          for (int sx = 0; sx < scale; ++sx) c.blend(left + ix * scale + sx, top + iy * scale + sy, color, 255);
-      }
+    drawIcon(c, *icon, b.x + (b.w - icon->width) / 2, b.y + (b.h - icon->height) / 2, hasFore ? fore : kWhite);
     break;
   }
   case Kind::Chart: {

@@ -98,6 +98,11 @@ bool parse(const char *text, Screen &out) {
       const char key = *p++;
       if (key == '#') {
         if (!(cell.hasColor = colorOf(p, cell.color))) return false;
+      } else if (key == 'y') {
+        for (int i = 0; i < 2; ++i, ++p) {
+          if (*p < 'a' || *p > 'z') return false;
+          cell.icon[i] = *p;
+        }
       } else if (*p >= '0' && *p <= '9') {
         const uint8_t value = *p++ - '0';
         if (key == 's' && value <= 8) cell.size = value;
