@@ -98,6 +98,7 @@ bool parse(const char *text, Screen &out) {
         else if (key == 'm' && value <= 3) cell.member = value;
         else if (key == 'a' && value <= 2) cell.align = value;
         else if (key == 'd') cell.depth = value;
+        else if (key == 'b' && value <= 2) cell.back = value;
       }
     }
     out.cells[out.cellCount++] = cell;

@@ -394,6 +394,24 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
   const View v = makeView(it, item.receivedMs, now);
   const Box b = layout::boxOf(cell, rows);
   const Rgb custom = rgbOf(cell.color);
+  // Фон из конструктора: плашка или заливка. С фоном цвет элемента уходит на
+  // фон, а текст, полоса и кривая — белые. Заливка на пиксель шире и ниже
+  // ячейки — закрывает зазор, соседние залитые ячейки сливаются.
+  const bool back = cell.back != 0;
+  if (back) {
+    const Rgb base = cell.hasColor ? custom : Rgb{58, 58, 60};
+    if (cell.back == 1) {
+      pk::PlateStyle plate;
+      plate.radius = pk::fitRadius(b.w, b.h, 3);
+      plate.fill = maskPaint(base, cell.depth);
+      pk::drawPlate(c, b.x, b.y, b.w, b.h, plate);
+    } else {
+      for (int py = 0; py <= b.h; ++py)
+        for (int px = 0; px <= b.w; ++px) c.blend(b.x + px, b.y + py, base, 255);
+    }
+  }
+  const bool hasFore = back || cell.hasColor;
+  const Rgb fore = back ? kWhite : custom;
   char str[12];
   switch (cell.kind) {
   case Kind::Name: {
@@ -406,19 +424,21 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
     const FontStep f = kFonts[s];
     const int textH = pk::measureText(f.font, it.name, f.scale).height;
     pk::drawTextBox(c, f.font, b.x + 2, b.y + max(0, (b.h - textH) / 2), b.w - 3,
-                    it.name, cell.hasColor ? custom : kDim,
+                    it.name, hasFore ? fore : kDim,
                     cell.align == 0 ? pk::Align::Left : cell.align == 2 || cell.x + cell.w == 4 ? pk::Align::Right
                                                                                              : pk::Align::Center,
                     now, 255, 0, f.scale);
     break;
   }
   case Kind::Mode: {
-    pk::PlateStyle plate;
-    plate.radius = pk::fitRadius(b.w, b.h, 3);
-    // Свой цвет — у работающего устройства; простой и ошибка остаются узнаваемыми.
-    plate.fill = cell.hasColor && v.active && !v.fault ? maskPaint(custom, cell.depth)
-                                                      : modePaint(v, {72, 72, 74}, {44, 44, 46});
-    pk::drawPlate(c, b.x, b.y, b.w, b.h, plate);
+    if (!back) {
+      pk::PlateStyle plate;
+      plate.radius = pk::fitRadius(b.w, b.h, 3);
+      // Свой цвет — у работающего устройства; простой и ошибка остаются узнаваемыми.
+      plate.fill = cell.hasColor && v.active && !v.fault ? maskPaint(custom, cell.depth)
+                                                        : modePaint(v, {72, 72, 74}, {44, 44, 46});
+      pk::drawPlate(c, b.x, b.y, b.w, b.h, plate);
+    }
     layout::Cell text = cell;
     if (!text.size) text.size = b.h >= 10 ? 5 : 2;
     text.label = 0;
@@ -428,14 +448,16 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
   case Kind::Temp:
     // Во всю высоту и в полэкрана — крупная плашка встроенного экрана; в
     // меньшей ячейке — плашка с числом.
-    if (b.h >= 32 && b.w >= 63 && !cell.hasColor) {
+    if (b.h >= 32 && b.w >= 63 && !cell.hasColor && !back) {
       tempPlate(c, v, b.x, b.y, b.w, b.h, now);
     } else {
-      pk::PlateStyle plate;
-      plate.radius = pk::fitRadius(b.w, b.h, 4);
-      plate.fill = cell.hasColor && !v.fault ? maskPaint(custom, cell.depth) : modePaint(v, kIdleTop, kIdleBottom);
-      plate.bevel = 40;
-      pk::drawPlate(c, b.x, b.y, b.w, b.h, plate);
+      if (!back) {
+        pk::PlateStyle plate;
+        plate.radius = pk::fitRadius(b.w, b.h, 4);
+        plate.fill = cell.hasColor && !v.fault ? maskPaint(custom, cell.depth) : modePaint(v, kIdleTop, kIdleBottom);
+        plate.bevel = 40;
+        pk::drawPlate(c, b.x, b.y, b.w, b.h, plate);
+      }
       if (it.hasTemp) snprintf(str, sizeof(str), "%dC", (int)lroundf(it.temp));
       else strlcpy(str, "--", sizeof(str));
       layout::Cell text = cell;
@@ -446,24 +468,24 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
     break;
   case Kind::Value: {
     const FieldText f = fieldText(it, cell.field);
-    sizedText(c, b, f.text, cell.hasColor && f.has ? custom : f.color, cell, f.label);
+    sizedText(c, b, f.text, hasFore && f.has ? fore : f.color, cell, f.label);
     break;
   }
   case Kind::Time:
     if (v.remainMin >= 0) snprintf(str, sizeof(str), "%d:%02d", (int)(v.remainMin / 60), (int)(v.remainMin % 60));
     else strlcpy(str, "--:--", sizeof(str));
-    sizedText(c, b, str, v.remainMin < 0 ? kOff : cell.hasColor ? custom : kWhite, cell);
+    sizedText(c, b, str, v.remainMin < 0 ? kOff : hasFore ? fore : kWhite, cell);
     break;
   case Kind::Elapsed:
     if (v.elapsedS >= 0) snprintf(str, sizeof(str), "%ld:%02ld", (long)(v.elapsedS / 3600), (long)(v.elapsedS / 60 % 60));
     else strlcpy(str, "--:--", sizeof(str));
-    sizedText(c, b, str, v.elapsedS < 0 ? kOff : cell.hasColor ? custom : kWhite, cell);
+    sizedText(c, b, str, v.elapsedS < 0 ? kOff : hasFore ? fore : kWhite, cell);
     break;
   case Kind::Progress: {
     // Полоса по центру ячейки; без заданной длительности — пустая.
     const int bh = min(b.h, 6), by = b.y + (b.h - bh) / 2, bw = b.w - 4, bx = b.x + 2;
     const int fill = v.progress > 0 ? (int)(bw * v.progress) : 0;
-    const Rgb color = cell.hasColor ? custom : kOrange;
+    const Rgb color = hasFore ? fore : kOrange;
     for (int px = 0; px < bw; ++px)
       for (int py = 0; py < bh; ++py)
         c.blend(bx + px, by + py, px < fill ? color : kOff, px < fill ? 255 : 160);
@@ -474,7 +496,7 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
     if (!g || !g->has) break;
     const bool isTemp = cell.field == Field::Temp;
     const feed::Graph *second = isTemp && item.graph[feed::GraphHeaterTemp].has ? &item.graph[feed::GraphHeaterTemp] : nullptr;
-    const Rgb color = cell.hasColor ? custom : cell.field == Field::Hum ? kBlue : isTemp ? kOrange
+    const Rgb color = hasFore ? fore : cell.field == Field::Hum ? kBlue : isTemp ? kOrange
                     : cell.field == Field::HeaterTemp ? kRed : kGreen;
     float lo = g->lo, hi = g->hi;
     if (second) {
