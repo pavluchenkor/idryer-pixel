@@ -295,7 +295,7 @@ struct FieldText {
   bool has;
 };
 
-FieldText fieldText(const feed::Member &it, Field field) {
+FieldText fieldText(const feed::Member &it, Field field, const View &v) {
   FieldText r{"", "--", kOff, false};
   auto number = [&](const char *label, bool has, float value, const char *unit, Rgb color) {
     r.label = label;
@@ -323,6 +323,26 @@ FieldText fieldText(const feed::Member &it, Field field) {
   case Field::Fan: flag("FAN", it.hasFan, it.fan, "ON", "OFF"); break;
   case Field::Vent: flag("VENT", it.hasVent, it.vent, "OPEN", "SHUT"); break;
   case Field::Signal: number("WIFI", it.hasRssi, it.rssi, "", kDim); break;
+  case Field::Remain:
+    r.label = "LEFT";
+    r.has = v.remainMin >= 0;
+    if (r.has) {
+      snprintf(r.text, sizeof(r.text), "%d:%02d", (int)(v.remainMin / 60), (int)(v.remainMin % 60));
+      r.color = kWhite;
+    } else {
+      strlcpy(r.text, "--:--", sizeof(r.text));
+    }
+    break;
+  case Field::Elapsed:
+    r.label = "ELAPSED";
+    r.has = v.elapsedS >= 0;
+    if (r.has) {
+      snprintf(r.text, sizeof(r.text), "%ld:%02ld", (long)(v.elapsedS / 3600), (long)(v.elapsedS / 60 % 60));
+      r.color = kWhite;
+    } else {
+      strlcpy(r.text, "--:--", sizeof(r.text));
+    }
+    break;
   case Field::Weight1: case Field::Weight2: case Field::Weight3: case Field::Weight4: {
     static const char *const labels[] = {"W1", "W2", "W3", "W4"};
     number(labels[w], w < it.weightCount, w < it.weightCount ? it.weight[w] : 0, "", kGreen);
@@ -447,10 +467,15 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
   }
   // Текст на фоне: белый, а на светлом фоне (жёлтый, белый) — чёрный, по
   // яркости цвета. Плашки по режиму тёмные — на них всегда белый.
+  // Свой цвет текста — всегда; без него на фоне белый или чёрный по яркости
+  // фона, без фона — цвет элемента (старая запись) или цвет поля.
   const Rgb backBase = cell.modeColor ? Rgb{0, 0, 0} : cell.hasColor ? custom : Rgb{58, 58, 60};
-  const bool lightBack = cell.text == 2 || (cell.text == 0 && back && (299 * backBase.r + 587 * backBase.g + 114 * backBase.b) / 1000 > 150);
-  const bool hasFore = back || cell.hasColor || cell.modeColor;
-  const Rgb fore = back ? (lightBack ? pk::kBlack : kWhite) : cell.modeColor ? modeText(v) : custom;
+  const bool lightBack = back && (299 * backBase.r + 587 * backBase.g + 114 * backBase.b) / 1000 > 150;
+  const bool hasFore = cell.hasTextColor || back || cell.hasColor || cell.modeColor;
+  const Rgb fore = cell.hasTextColor ? rgbOf(cell.textColor)
+                 : back             ? (lightBack ? pk::kBlack : kWhite)
+                 : cell.modeColor   ? modeText(v)
+                                    : custom;
   char str[12];
   switch (cell.kind) {
   case Kind::Name: {
@@ -481,7 +506,7 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
     layout::Cell text = cell;
     if (!text.size) text.size = b.h >= 10 ? 5 : 2;
     text.label = 0;
-    sizedText(c, b, modeLabel(it.mode), v.active || v.fault ? kWhite : kDim, text);
+    sizedText(c, b, modeLabel(it.mode), cell.hasTextColor ? fore : v.active || v.fault ? kWhite : kDim, text);
     break;
   }
   case Kind::Temp:
@@ -502,24 +527,14 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
       layout::Cell text = cell;
       if (!text.size) text.size = b.h >= 32 ? 8 : b.h >= 15 ? 7 : 5;
       text.label = 0;
-      sizedText(c, b, str, kWhite, text);
+      sizedText(c, b, str, cell.hasTextColor ? fore : kWhite, text);
     }
     break;
   case Kind::Value: {
-    const FieldText f = fieldText(it, cell.field);
+    const FieldText f = fieldText(it, cell.field, v);
     sizedText(c, b, f.text, hasFore && f.has ? fore : f.color, cell, f.label);
     break;
   }
-  case Kind::Time:
-    if (v.remainMin >= 0) snprintf(str, sizeof(str), "%d:%02d", (int)(v.remainMin / 60), (int)(v.remainMin % 60));
-    else strlcpy(str, "--:--", sizeof(str));
-    sizedText(c, b, str, v.remainMin < 0 ? kOff : hasFore ? fore : kWhite, cell);
-    break;
-  case Kind::Elapsed:
-    if (v.elapsedS >= 0) snprintf(str, sizeof(str), "%ld:%02ld", (long)(v.elapsedS / 3600), (long)(v.elapsedS / 60 % 60));
-    else strlcpy(str, "--:--", sizeof(str));
-    sizedText(c, b, str, v.elapsedS < 0 ? kOff : hasFore ? fore : kWhite, cell);
-    break;
   case Kind::Progress: {
     // Полоса по центру ячейки; без заданной длительности — пустая.
     const int bh = min(b.h, 6), by = b.y + (b.h - bh) / 2, bw = b.w - 4, bx = b.x + 2;

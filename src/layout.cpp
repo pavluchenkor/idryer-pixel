@@ -15,8 +15,6 @@ bool kindOf(char c, Kind &kind) {
   case 'M': kind = Kind::Mode; return true;
   case 'T': kind = Kind::Temp; return true;
   case 'V': kind = Kind::Value; return true;
-  case 'I': kind = Kind::Time; return true;
-  case 'E': kind = Kind::Elapsed; return true;
   case 'P': kind = Kind::Progress; return true;
   case 'C': kind = Kind::Chart; return true;
   case 'Y': kind = Kind::Icon; return true;
@@ -34,6 +32,8 @@ Field fieldOf(char c) {
   case 'f': return Field::Fan;
   case 'v': return Field::Vent;
   case 's': return Field::Signal;
+  case 'r': return Field::Remain;
+  case 'e': return Field::Elapsed;
   case '1': return Field::Weight1;
   case '2': return Field::Weight2;
   case '3': return Field::Weight3;
@@ -80,9 +80,17 @@ bool parse(const char *text, Screen &out) {
     cell.w = p[2] - '0';
     cell.h = p[3] - '0';
     if (cell.w < 1 || cell.h < 1 || cell.x + cell.w > 4 || cell.y + cell.h > rows) return false;
-    if (!kindOf(p[4], cell.kind)) return false;
+    // I и E — старая запись «осталось» и «прошло»: теперь это поля значения.
+    const bool oldTime = p[4] == 'I' || p[4] == 'E';
+    if (oldTime) {
+      cell.kind = Kind::Value;
+      cell.field = p[4] == 'I' ? Field::Remain : Field::Elapsed;
+    } else if (!kindOf(p[4], cell.kind)) {
+      return false;
+    }
     p += 5;
-    if (cell.kind == Kind::Value || cell.kind == Kind::Chart) {
+    if (oldTime) {
+    } else if (cell.kind == Kind::Value || cell.kind == Kind::Chart) {
       cell.field = fieldOf(*p);
       if (cell.field == Field::None) return false;
       ++p;
@@ -99,6 +107,9 @@ bool parse(const char *text, Screen &out) {
       const char key = *p++;
       if (key == '#') {
         if (!(cell.hasColor = colorOf(p, cell.color))) return false;
+      } else if (key == 't' && *p == '#') {
+        ++p;
+        if (!(cell.hasTextColor = colorOf(p, cell.textColor))) return false;
       } else if (key == 'y') {
         for (int i = 0; i < 2; ++i, ++p) {
           if (*p < 'a' || *p > 'z') return false;
@@ -113,7 +124,6 @@ bool parse(const char *text, Screen &out) {
         else if (key == 'd') cell.depth = value;
         else if (key == 'b' && value <= 2) cell.back = value;
         else if (key == 'r') cell.modeColor = value != 0;
-        else if (key == 'x' && value <= 2) cell.text = value;
       }
     }
     out.cells[out.cellCount++] = cell;
