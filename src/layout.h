@@ -12,7 +12,8 @@
 // Ячейка: четыре цифры x y w h (в клетках сетки), буква элемента, затем по
 // необходимости поле и свойства:
 //   элемент  N имя · M режим · T плашка температуры · V значение · P полоса
-//            прогресса · C график · (I и E — старая запись V r и V e) ·
+//            прогресса · C график · W уровень Wi-Fi полосками ·
+//            (I и E — старая запись V r и V e) ·
 //            Y иконка (за буквой — двухбуквенный код из набора контракта,
 //            `_generated/pixel_icons.h`; незнакомый код не рисуется)
 //   поле     (у V и C) t воздух · T цель · h влажность · H нагреватель ·
@@ -48,7 +49,7 @@ namespace layout {
 constexpr int kMaxScreens = 5; // на один элемент ленты
 constexpr int kMaxCells = 12;
 
-enum class Kind : uint8_t { Name, Mode, Temp, Value, Progress, Chart, Icon };
+enum class Kind : uint8_t { Name, Mode, Temp, Value, Progress, Chart, Icon, Wifi };
 
 enum class Field : uint8_t {
   None, Temp, Target, Hum, HeaterTemp, Power, Fan, Vent, Signal, Remain, Elapsed,

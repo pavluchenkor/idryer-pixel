@@ -49,6 +49,7 @@ struct Member {
   char name[21] = "";
   char type[14] = "";
   char mode[18] = "";
+  char error[24] = ""; // код ошибки устройства: панель показывает служебный экран
   bool hasTemp = false, hasTarget = false, hasHum = false, hasHeaterTemp = false;
   bool hasPower = false, hasFan = false, hasVent = false, hasRssi = false;
   int rssi = 0; // Wi-Fi устройства, dBm

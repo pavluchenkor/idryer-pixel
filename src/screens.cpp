@@ -545,6 +545,16 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
         c.blend(bx + px, by + py, px < fill ? color : kOff, px < fill ? 255 : 160);
     break;
   }
+  case Kind::Wifi: {
+    // Уровень Wi-Fi устройства четырьмя столбиками, как на экране запуска
+    // панели; столбики растут с ячейкой. Нет данных — все погашены.
+    const int level = !it.hasRssi ? 0 : it.rssi >= -55 ? 4 : it.rssi >= -67 ? 3 : it.rssi >= -78 ? 2 : 1;
+    const int maxH = b.h >= 10 ? b.h - 2 : b.h;
+    const int barW = max(2, min((b.w - 4 - 3) / 4, maxH / 2));
+    const int left = b.x + (b.w - (4 * barW + 3)) / 2;
+    pk::drawLevel(c, left, b.y + (b.h - maxH) / 2, 4, level, barW, maxH, hasFore ? fore : Rgb{48, 209, 88}, Rgb{58, 58, 60});
+    break;
+  }
   case Kind::Icon: {
     // Иконка из набора контракта, в натуральную величину по центру ячейки. Цвет — ячейки, иначе белый.
     const idryer::PixelIcon *icon = idryer::pixelIconOf(cell.icon);
@@ -599,7 +609,21 @@ bool builtinAvailable(Page page, const feed::Item &item) {
 }
 } // namespace
 
+// Служебный экран ошибки: не настраивается и заменяет все экраны устройства.
+// Красная заливка, предупреждение и имя сверху, код ошибки — как его прислало
+// устройство; длинный идёт бегущей строкой.
+void screenFault(pk::Canvas &c, const feed::Item &item, uint32_t now) {
+  pk::PlateStyle fill;
+  fill.radius = 0;
+  fill.fill = pk::Paint::gradient(kFaultTop, kFaultBottom, pk::Dir::Vertical);
+  pk::drawPlate(c, 0, 0, 128, 32, fill);
+  if (const idryer::PixelIcon *icon = idryer::pixelIconOf("wn")) drawIcon(c, *icon, 3, 4, kWhite);
+  pk::drawTextBox(c, &BusyRegular7, 14, 3, 112, item.name, kWhite, pk::Align::Left, now);
+  pk::drawTextBox(c, &BusyBold7, 3, 19, 122, item.error, kWhite, pk::Align::Left, now);
+}
+
 int nextPage(const feed::Item &item, int from) {
+  if (item.error[0]) return from < 0 ? 0 : -1;
   if (item.screenCount > 0) {
     for (int p = from + 1; p < item.screenCount; ++p)
       if (layoutAvailable(item.screens[p], item)) return p;
@@ -611,6 +635,10 @@ int nextPage(const feed::Item &item, int from) {
 }
 
 void draw(pk::Canvas &canvas, int page, const feed::Item &item, uint32_t nowMs) {
+  if (item.error[0]) {
+    screenFault(canvas, item, nowMs);
+    return;
+  }
   if (item.screenCount > 0) {
     if (page < 0 || page >= item.screenCount) return;
     const layout::Screen &screen = item.screens[page];

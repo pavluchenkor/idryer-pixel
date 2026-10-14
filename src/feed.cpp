@@ -91,6 +91,7 @@ void fillMember(Member &m, JsonObjectConst a) {
   strlcpy(m.name, a["name"] | "?", sizeof(m.name));
   strlcpy(m.type, a["type"] | "", sizeof(m.type));
   strlcpy(m.mode, a["mode"] | "UNKNOWN", sizeof(m.mode));
+  strlcpy(m.error, a["er"] | "", sizeof(m.error));
   m.hasTemp = !a["t"].isNull();
   m.hasTarget = !a["tt"].isNull();
   m.hasHum = !a["h"].isNull();

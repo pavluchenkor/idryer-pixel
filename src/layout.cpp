@@ -18,6 +18,7 @@ bool kindOf(char c, Kind &kind) {
   case 'P': kind = Kind::Progress; return true;
   case 'C': kind = Kind::Chart; return true;
   case 'Y': kind = Kind::Icon; return true;
+  case 'W': kind = Kind::Wifi; return true;
   default: return false;
   }
 }
