@@ -53,6 +53,7 @@ struct Member {
   bool hasTemp = false, hasTarget = false, hasHum = false, hasHeaterTemp = false;
   bool hasPower = false, hasFan = false, hasVent = false, hasRssi = false;
   int rssi = 0; // Wi-Fi устройства, dBm
+  char source[25] = ""; // значение внешнего источника: текст ASCII до 24 символов
   float temp = 0, target = 0, hum = 0, heaterTemp = 0, power = 0;
   bool fan = false, vent = false;
   uint8_t weightCount = 0;

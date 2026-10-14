@@ -40,6 +40,7 @@ Field fieldOf(char c) {
   case '3': return Field::Weight3;
   case '4': return Field::Weight4;
   case 'w': return Field::WeightSum;
+  case 'x': return Field::Source;
   default: return Field::None;
   }
 }

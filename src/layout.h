@@ -54,6 +54,7 @@ enum class Kind : uint8_t { Name, Mode, Temp, Value, Progress, Chart, Icon, Wifi
 enum class Field : uint8_t {
   None, Temp, Target, Hum, HeaterTemp, Power, Fan, Vent, Signal, Remain, Elapsed,
   Weight1, Weight2, Weight3, Weight4, WeightSum,
+  Source, // значение внешнего источника (поле sv элемента)
 };
 
 struct Color { uint8_t r, g, b; };

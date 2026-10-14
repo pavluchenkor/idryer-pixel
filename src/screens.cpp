@@ -294,7 +294,7 @@ const feed::Graph *graphOf(const feed::Item &item, Field field) {
 // значения в пакете нет, рисуется прочерк.
 struct FieldText {
   const char *label;
-  char text[10];
+  char text[25]; // до 24 символов: значение внешнего источника
   Rgb color;
   bool has;
 };
@@ -358,6 +358,14 @@ FieldText fieldText(const feed::Member &it, Field field, const View &v) {
     number("WEIGHT", it.weightCount > 0, total, "", kGreen);
     break;
   }
+  case Field::Source:
+    r.label = "VALUE";
+    r.has = it.source[0] != 0;
+    if (r.has) {
+      strlcpy(r.text, it.source, sizeof(r.text));
+      r.color = kWhite;
+    }
+    break;
   default: break;
   }
   return r;

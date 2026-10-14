@@ -101,6 +101,7 @@ void fillMember(Member &m, JsonObjectConst a) {
   m.hasVent = !a["vent"].isNull();
   m.hasRssi = !a["rs"].isNull();
   m.rssi = a["rs"] | 0;
+  strlcpy(m.source, a["sv"] | "", sizeof(m.source));
   m.temp = a["t"] | 0.0f;
   m.target = a["tt"] | 0.0f;
   m.hum = a["h"] | 0.0f;
