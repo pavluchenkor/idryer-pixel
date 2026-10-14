@@ -12,7 +12,9 @@
 // Ячейка: четыре цифры x y w h (в клетках сетки), буква элемента, затем по
 // необходимости поле и свойства:
 //   элемент  N имя · M режим · T плашка температуры · V значение · I осталось
-//            времени · E прошло времени · P полоса прогресса · C график
+//            времени · E прошло времени · P полоса прогресса · C график ·
+//            Y иконка (за буквой — двухбуквенный код из набора контракта,
+//            `_generated/pixel_icons.h`; незнакомый код не рисуется)
 //   поле     (у V и C) t воздух · T цель · h влажность · H нагреватель ·
 //            p мощность · f вентилятор · v заслонка · 1…4 вес модуля · w вес
 //   s1…s8    шрифт (нет — по ячейке): 1 Tiny · 2 Regular 5 · 3 Condensed 7 ·
@@ -38,7 +40,7 @@ namespace layout {
 constexpr int kMaxScreens = 5; // на один элемент ленты
 constexpr int kMaxCells = 12;
 
-enum class Kind : uint8_t { Name, Mode, Temp, Value, Time, Elapsed, Progress, Chart };
+enum class Kind : uint8_t { Name, Mode, Temp, Value, Time, Elapsed, Progress, Chart, Icon };
 
 enum class Field : uint8_t {
   None, Temp, Target, Hum, HeaterTemp, Power, Fan, Vent,
@@ -51,6 +53,7 @@ struct Cell {
   uint8_t x, y, w, h; // в клетках сетки
   Kind kind;
   Field field;
+  char icon[3];   // код иконки (Kind::Icon), две буквы
   uint8_t size;   // шрифт из утверждённого набора, 1…8; 0 — по ячейке
   int8_t label;   // подпись: 1 — показывать, 0 — скрыть, -1 — по ячейке
   uint8_t member; // участник группы, с 0

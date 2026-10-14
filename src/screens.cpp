@@ -11,6 +11,7 @@
 #include <BusyRegular7.h>
 #include <BusySuperscript7.h>
 #include <BusyTiny.h>
+#include "_generated/pixel_icons.h"
 
 namespace screens {
 namespace {
@@ -489,6 +490,22 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
     for (int px = 0; px < bw; ++px)
       for (int py = 0; py < bh; ++py)
         c.blend(bx + px, by + py, px < fill ? color : kOff, px < fill ? 255 : 160);
+    break;
+  }
+  case Kind::Icon: {
+    // Иконка из набора контракта, по центру ячейки; увеличивается вдвое, если
+    // помещается. Цвет — ячейки, иначе белый.
+    const idryer::PixelIcon *icon = idryer::pixelIconOf(cell.icon);
+    if (!icon) break;
+    const int scale = min(2, max(1, min((b.w - 2) / icon->width, b.h / icon->height)));
+    const int left = b.x + (b.w - icon->width * scale) / 2, top = b.y + (b.h - icon->height * scale) / 2;
+    const Rgb color = hasFore ? fore : kWhite;
+    for (int iy = 0; iy < icon->height; ++iy)
+      for (int ix = 0; ix < icon->width; ++ix) {
+        if (!(icon->rows[iy] & (0x8000 >> ix))) continue;
+        for (int sy = 0; sy < scale; ++sy)
+          for (int sx = 0; sx < scale; ++sx) c.blend(left + ix * scale + sx, top + iy * scale + sy, color, 255);
+      }
     break;
   }
   case Kind::Chart: {

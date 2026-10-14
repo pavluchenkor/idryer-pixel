@@ -19,6 +19,7 @@ bool kindOf(char c, Kind &kind) {
   case 'E': kind = Kind::Elapsed; return true;
   case 'P': kind = Kind::Progress; return true;
   case 'C': kind = Kind::Chart; return true;
+  case 'Y': kind = Kind::Icon; return true;
   default: return false;
   }
 }
@@ -84,6 +85,12 @@ bool parse(const char *text, Screen &out) {
       cell.field = fieldOf(*p);
       if (cell.field == Field::None) return false;
       ++p;
+    } else if (cell.kind == Kind::Icon) {
+      // Код иконки — две строчные буквы; какой именно набор знает прошивка.
+      for (int i = 0; i < 2; ++i, ++p) {
+        if (*p < 'a' || *p > 'z') return false;
+        cell.icon[i] = *p;
+      }
     }
     // Свойства — до конца ячейки. Незнакомое свойство пропускается: описание
     // от более нового портала остаётся рабочим.
