@@ -50,7 +50,8 @@ struct Member {
   char type[14] = "";
   char mode[18] = "";
   bool hasTemp = false, hasTarget = false, hasHum = false, hasHeaterTemp = false;
-  bool hasPower = false, hasFan = false, hasVent = false;
+  bool hasPower = false, hasFan = false, hasVent = false, hasRssi = false;
+  int rssi = 0; // Wi-Fi устройства, dBm
   float temp = 0, target = 0, hum = 0, heaterTemp = 0, power = 0;
   bool fan = false, vent = false;
   uint8_t weightCount = 0;

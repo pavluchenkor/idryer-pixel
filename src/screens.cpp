@@ -322,6 +322,7 @@ FieldText fieldText(const feed::Member &it, Field field) {
   case Field::Power: number("HEAT", it.hasPower, it.power, "%", it.power > 0 ? kOrange : kOff); break;
   case Field::Fan: flag("FAN", it.hasFan, it.fan, "ON", "OFF"); break;
   case Field::Vent: flag("VENT", it.hasVent, it.vent, "OPEN", "SHUT"); break;
+  case Field::Signal: number("WIFI", it.hasRssi, it.rssi, "", kDim); break;
   case Field::Weight1: case Field::Weight2: case Field::Weight3: case Field::Weight4: {
     static const char *const labels[] = {"W1", "W2", "W3", "W4"};
     number(labels[w], w < it.weightCount, w < it.weightCount ? it.weight[w] : 0, "", kGreen);
@@ -444,8 +445,12 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
         for (int px = 0; px < b.w; ++px) c.blend(b.x + px, b.y + py, base, 255);
     }
   }
+  // Текст на фоне: белый, а на светлом фоне (жёлтый, белый) — чёрный, по
+  // яркости цвета. Плашки по режиму тёмные — на них всегда белый.
+  const Rgb backBase = cell.modeColor ? Rgb{0, 0, 0} : cell.hasColor ? custom : Rgb{58, 58, 60};
+  const bool lightBack = back && (299 * backBase.r + 587 * backBase.g + 114 * backBase.b) / 1000 > 150;
   const bool hasFore = back || cell.hasColor || cell.modeColor;
-  const Rgb fore = back ? kWhite : cell.modeColor ? modeText(v) : custom;
+  const Rgb fore = back ? (lightBack ? pk::kBlack : kWhite) : cell.modeColor ? modeText(v) : custom;
   char str[12];
   switch (cell.kind) {
   case Kind::Name: {

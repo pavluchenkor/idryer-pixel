@@ -16,7 +16,8 @@
 //            Y иконка (за буквой — двухбуквенный код из набора контракта,
 //            `_generated/pixel_icons.h`; незнакомый код не рисуется)
 //   поле     (у V и C) t воздух · T цель · h влажность · H нагреватель ·
-//            p мощность · f вентилятор · v заслонка · 1…4 вес модуля · w вес
+//            p мощность · f вентилятор · v заслонка · 1…4 вес модуля · w вес ·
+//            s сигнал Wi-Fi (dBm)
 //   s1…s8    шрифт (нет — по ячейке): 1 Tiny · 2 Regular 5 · 3 Condensed 7 ·
 //            4 Regular 7 · 5 Bold 7 · 6 Regular 9 · 7 Bold 10 · 8 Bold 10 ×2.
 //            Не помещается в ячейку — берётся следующий меньший
@@ -48,7 +49,7 @@ constexpr int kMaxCells = 12;
 enum class Kind : uint8_t { Name, Mode, Temp, Value, Time, Elapsed, Progress, Chart, Icon };
 
 enum class Field : uint8_t {
-  None, Temp, Target, Hum, HeaterTemp, Power, Fan, Vent,
+  None, Temp, Target, Hum, HeaterTemp, Power, Fan, Vent, Signal,
   Weight1, Weight2, Weight3, Weight4, WeightSum,
 };
 

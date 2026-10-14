@@ -33,6 +33,7 @@ Field fieldOf(char c) {
   case 'p': return Field::Power;
   case 'f': return Field::Fan;
   case 'v': return Field::Vent;
+  case 's': return Field::Signal;
   case '1': return Field::Weight1;
   case '2': return Field::Weight2;
   case '3': return Field::Weight3;
