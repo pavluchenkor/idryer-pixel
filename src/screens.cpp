@@ -61,13 +61,17 @@ View makeView(const feed::Member &item, uint32_t receivedMs, uint32_t now) {
   return v;
 }
 
+// Тень под всеми текстами: тёмная подложка со сдвигом на пиксель вправо-вниз.
+// Отрывает текст от плашки и заливки; на чёрном не видна. То же в предпросмотре.
+constexpr uint8_t kTextShadow = 90;
+
 void textIn(pk::Canvas &c, const GFXfont *font, int x, int y, int w, int h, const char *str,
             Rgb color, pk::Align align = pk::Align::Center) {
   const pk::TextBounds b = pk::measureText(font, str);
   const int top = y + (h - b.height) / 2;
   const int left = align == pk::Align::Center ? x + (w - b.width) / 2
                  : align == pk::Align::Right ? x + w - b.width : x;
-  pk::drawText(c, font, left, top, str, color);
+  pk::drawText(c, font, left, top, str, color, 255, kTextShadow);
 }
 
 // Короткое название режима: в ячейку должно входить целиком.
@@ -78,7 +82,7 @@ const char *modeLabel(const char *mode) {
 }
 
 void nameCell(pk::Canvas &c, const View &v, uint32_t now) {
-  pk::drawTextBox(c, &BusyRegular7, 66, 1, 61, v.item.name, kDim, pk::Align::Right, now);
+  pk::drawTextBox(c, &BusyRegular7, 66, 1, 61, v.item.name, kDim, pk::Align::Right, now, 255, kTextShadow);
 }
 
 pk::Paint modePaint(const View &v, Rgb idleTop, Rgb idleBottom) {
@@ -109,12 +113,12 @@ void tempPlate(pk::Canvas &c, const View &v, int x, int y, int w, int h, uint32_
   const int side = 13; // место под единицу и цель справа от числа
   const int left = x + (w - (b.width + side)) / 2;
   const int top = y + (h - (strip ? 4 : 0) - b.height) / 2;
-  pk::drawText(c, &BusyBold10, left, top, num, kWhite, 255, 90, 2);
-  pk::drawText(c, &BusySuperscript7, left + b.width + 1, top, "C", kWhite, 170);
+  pk::drawText(c, &BusyBold10, left, top, num, kWhite, 255, kTextShadow, 2);
+  pk::drawText(c, &BusySuperscript7, left + b.width + 1, top, "C", kWhite, 170, kTextShadow);
   if (v.active && v.item.hasTarget) {
     char target[8];
     snprintf(target, sizeof(target), "%d", (int)lroundf(v.item.target));
-    pk::drawText(c, &BusyRegular7, left + b.width + 1, top + b.height - 7, target, kWhite, 170);
+    pk::drawText(c, &BusyRegular7, left + b.width + 1, top + b.height - 7, target, kWhite, 170, kTextShadow);
   }
 
   if (strip) {
@@ -185,8 +189,8 @@ void screenWeight(pk::Canvas &c, const View &v, uint32_t now) {
     const int side = 7; // место под единицу справа от числа
     const int left = x + (w - (b.width + side)) / 2 + 1;
     const int top = 11 + (21 - b.height) / 2;
-    pk::drawText(c, &BusyRegular7, left, top, num, kWhite, 255, 90, scale);
-    pk::drawText(c, &BusySuperscript7, left + b.width + 1, top, "G", kWhite, 170);
+    pk::drawText(c, &BusyRegular7, left, top, num, kWhite, 255, kTextShadow, scale);
+    pk::drawText(c, &BusySuperscript7, left + b.width + 1, top, "G", kWhite, 170, kTextShadow);
   }
 }
 
@@ -433,11 +437,11 @@ void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, c
     const int groupW = icon->width + 2 + m.width;
     const int groupLeft = cell.align == 0 ? box.x + 1 : cell.align == 2 ? box.x + box.w - 1 - groupW : box.x + (box.w - groupW) / 2;
     drawIcon(c, *icon, groupLeft, box.y + (box.h - icon->height) / 2, color);
-    pk::drawText(c, f.font, groupLeft + icon->width + 2, top + (height - m.height) / 2, text, color, 255, 0, f.scale);
+    pk::drawText(c, f.font, groupLeft + icon->width + 2, top + (height - m.height) / 2, text, color, 255, kTextShadow, f.scale);
     return;
   }
   const int left = cell.align == 0 ? b.x + 1 : cell.align == 2 ? b.x + b.w - 1 - m.width : b.x + (b.w - m.width) / 2;
-  pk::drawText(c, f.font, left, top + (height - m.height) / 2, text, color, 255, 0, f.scale);
+  pk::drawText(c, f.font, left, top + (height - m.height) / 2, text, color, 255, kTextShadow, f.scale);
 }
 
 void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed::Item &item, uint32_t now) {
@@ -491,7 +495,7 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
                     it.name, hasFore ? fore : kDim,
                     cell.align == 0 ? pk::Align::Left : cell.align == 2 || cell.x + cell.w == 4 ? pk::Align::Right
                                                                                              : pk::Align::Center,
-                    now, 255, 0, f.scale);
+                    now, 255, kTextShadow, f.scale);
     break;
   }
   case Kind::Mode: {
@@ -617,9 +621,12 @@ void screenFault(pk::Canvas &c, const feed::Item &item, uint32_t now) {
   fill.radius = 0;
   fill.fill = pk::Paint::gradient(kFaultTop, kFaultBottom, pk::Dir::Vertical);
   pk::drawPlate(c, 0, 0, 128, 32, fill);
+  // Кольцо расходится из центра — экран заметен издалека. Под текстом, чтобы
+  // не мешать читать.
+  pk::drawRing(c, 0, 0, 128, 32, pk::Ring{}, now);
   if (const idryer::PixelIcon *icon = idryer::pixelIconOf("wn")) drawIcon(c, *icon, 3, 4, kWhite);
-  pk::drawTextBox(c, &BusyRegular7, 14, 3, 112, item.name, kWhite, pk::Align::Left, now);
-  pk::drawTextBox(c, &BusyBold7, 3, 19, 122, item.error, kWhite, pk::Align::Left, now);
+  pk::drawTextBox(c, &BusyRegular7, 14, 3, 112, item.name, kWhite, pk::Align::Left, now, 255, kTextShadow);
+  pk::drawTextBox(c, &BusyBold7, 3, 19, 122, item.error, kWhite, pk::Align::Left, now, 255, kTextShadow);
 }
 
 int nextPage(const feed::Item &item, int from) {

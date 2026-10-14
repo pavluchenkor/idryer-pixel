@@ -299,6 +299,37 @@ inline void drawShine(Canvas &c, int x, int y, int w, int h, int radius,
     }
 }
 
+// Кольцо: расходится из центра области к углам и повторяется. Профиль тот
+// же, что у перелива и у шторки Iris Round, — максимум в середине кольца,
+// без резких краёв; ложится осветлением поверх нарисованного.
+struct Ring {
+  uint8_t strength = 38;    // 0…255: яркость кольца (38 ≈ 15 %)
+  uint8_t width = 16;       // ширина кольца, px
+  uint16_t travelMs = 1400; // от центра до углов
+  uint16_t pauseMs = 400;   // пауза между кольцами
+  Rgb color = kWhite;
+};
+
+inline void drawRing(Canvas &c, int x, int y, int w, int h, const Ring &r, uint32_t nowMs) {
+  const uint32_t cycle = (uint32_t)r.travelMs + r.pauseMs;
+  const uint32_t t = nowMs % cycle;
+  if (t >= r.travelMs) return;
+
+  const float cx = (w - 1) / 2.0f, cy = (h - 1) / 2.0f;
+  const float half = r.width / 2.0f;
+  const float maxR = sqrtf(cx * cx + cy * cy) + half;
+  const float front = -half + (maxR + half) * (float)t / r.travelMs;
+
+  for (int py = 0; py < h; ++py)
+    for (int px = 0; px < w; ++px) {
+      const float dx = px - cx, dy = py - cy;
+      const float d = fabsf(sqrtf(dx * dx + dy * dy) - front);
+      if (d >= half) continue;
+      const float k = 0.5f + 0.5f * cosf(d / half * 3.1415927f);
+      c.screen(x + px, y + py, r.color, (int)(r.strength * k));
+    }
+}
+
 // Пульсация: множитель прозрачности 0…255, плавно ходит между 255 и 255 − depth.
 inline uint8_t pulse(uint32_t nowMs, uint16_t periodMs, uint8_t depth) {
   const float phase = (float)(nowMs % periodMs) / periodMs;
