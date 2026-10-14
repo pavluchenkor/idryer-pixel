@@ -411,9 +411,14 @@ uint8_t fitFont(uint8_t wanted, const Box &b, int height, const char *text) {
 // предпросмотра на портале (frontend-v2/src/components/device/pixel/render.ts).
 // Иконка из набора контракта в натуральную величину.
 void drawIcon(pk::Canvas &c, const idryer::PixelIcon &icon, int left, int top, Rgb color) {
-  for (int iy = 0; iy < icon.height; ++iy)
-    for (int ix = 0; ix < icon.width; ++ix)
-      if (icon.rows[iy] & (0x8000 >> ix)) c.blend(left + ix, top + iy, color, 255);
+  // Сначала тень, как у текста: тёмная подложка со сдвигом на пиксель.
+  for (int pass = 0; pass < 2; ++pass)
+    for (int iy = 0; iy < icon.height; ++iy)
+      for (int ix = 0; ix < icon.width; ++ix) {
+        if (!(icon.rows[iy] & (0x8000 >> ix))) continue;
+        if (pass == 0) c.shade(left + ix + 1, top + iy + 1, kTextShadow);
+        else c.blend(left + ix, top + iy, color, 255);
+      }
 }
 
 void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, const layout::Cell &cell,
@@ -433,11 +438,18 @@ void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, c
   if (withLabel) textIn(c, &BusyTiny, b.x + 1, b.y, b.w - 2, 7, label, kGrey, align);
   const pk::TextBounds m = pk::measureText(f.font, text, f.scale);
   if (icon) {
-    // Иконка и число — одно целое: выравнивается вместе, иконка вплотную слева.
+    // Иконка и число — одно целое: выравниваются вместе. Близкие по высоте
+    // (разница до 2 px) стоят на одной нижней линии, иначе ступенька в пиксель
+    // бросается в глаза; к крупному числу иконка встаёт по его середине.
     const int groupW = icon->width + 2 + m.width;
     const int groupLeft = cell.align == 0 ? box.x + 1 : cell.align == 2 ? box.x + box.w - 1 - groupW : box.x + (box.w - groupW) / 2;
-    drawIcon(c, *icon, groupLeft, box.y + (box.h - icon->height) / 2, color);
-    pk::drawText(c, f.font, groupLeft + icon->width + 2, top + (height - m.height) / 2, text, color, 255, kTextShadow, f.scale);
+    const int groupH = max((int)icon->height, m.height);
+    const int groupTop = box.y + (box.h - groupH) / 2;
+    const bool close = abs((int)icon->height - m.height) <= 2;
+    const int iconTop = close ? groupTop + groupH - icon->height : groupTop + (groupH - icon->height) / 2;
+    const int textTop = close ? groupTop + groupH - m.height : groupTop + (groupH - m.height) / 2;
+    drawIcon(c, *icon, groupLeft, iconTop, color);
+    pk::drawText(c, f.font, groupLeft + icon->width + 2, textTop, text, color, 255, kTextShadow, f.scale);
     return;
   }
   const int left = cell.align == 0 ? b.x + 1 : cell.align == 2 ? b.x + b.w - 1 - m.width : b.x + (b.w - m.width) / 2;
