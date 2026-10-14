@@ -121,6 +121,8 @@ function tick() {
       : { unitId: "U1", mode: "IDLE" }],
   }, { retain: true });
   send("telemetry", {
+    // Как у настоящих устройств: уровень Wi-Fi в dBm, верхний уровень сообщения.
+    rssi: Math.round(-60 + 6 * Math.sin(s / 23)),
     units: [{ unitId: "U1", temperature, humidity, heaterTemp,
               heaterPower: ramp < 1 ? 100 : 60 + 20 * Math.sin(s / 7), fanStatus: true,
               servoOpen: Math.floor(s / 40) % 2 === 1 }],
