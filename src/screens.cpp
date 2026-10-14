@@ -448,7 +448,7 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
   // Текст на фоне: белый, а на светлом фоне (жёлтый, белый) — чёрный, по
   // яркости цвета. Плашки по режиму тёмные — на них всегда белый.
   const Rgb backBase = cell.modeColor ? Rgb{0, 0, 0} : cell.hasColor ? custom : Rgb{58, 58, 60};
-  const bool lightBack = back && (299 * backBase.r + 587 * backBase.g + 114 * backBase.b) / 1000 > 150;
+  const bool lightBack = cell.text == 2 || (cell.text == 0 && back && (299 * backBase.r + 587 * backBase.g + 114 * backBase.b) / 1000 > 150);
   const bool hasFore = back || cell.hasColor || cell.modeColor;
   const Rgb fore = back ? (lightBack ? pk::kBlack : kWhite) : cell.modeColor ? modeText(v) : custom;
   char str[12];

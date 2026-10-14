@@ -113,6 +113,7 @@ bool parse(const char *text, Screen &out) {
         else if (key == 'd') cell.depth = value;
         else if (key == 'b' && value <= 2) cell.back = value;
         else if (key == 'r') cell.modeColor = value != 0;
+        else if (key == 'x' && value <= 2) cell.text = value;
       }
     }
     out.cells[out.cellCount++] = cell;
