@@ -5,6 +5,8 @@
 
 #include <BusyBold10.h>
 #include <BusyBold7.h>
+#include <BusyCondensed7.h>
+#include <BusyRegular9.h>
 #include <BusyRegular5.h>
 #include <BusyRegular7.h>
 #include <BusySuperscript7.h>
@@ -344,28 +346,45 @@ pk::Paint maskPaint(Rgb base, uint8_t depth) {
                              pk::Dir::Vertical);
 }
 
-// Текст элемента. Размер: 1 — мелкий, 2 — средний, 3 — крупный, 0 — по ячейке.
-// Подпись занимает верхнюю строку. Не помещается по ширине или высоте — размер
-// уменьшается, до самого мелкого шрифта. То же правило у предпросмотра на
-// портале (frontend-v2/src/components/device/pixel/render.ts).
-void sizedText(pk::Canvas &c, const Box &b, const char *text, Rgb color, const layout::Cell &cell,
-               const char *label = nullptr) {
-  int s = cell.size ? cell.size : (b.h >= 21 ? 2 : 1);
-  const bool withLabel = label && *label && (cell.label < 0 ? (b.h >= 21 && s <= 2) : cell.label > 0) && b.h >= 15;
-  const int top = withLabel ? b.y + 8 : b.y;
-  const int height = withLabel ? b.h - 8 : b.h;
-  auto fontOf = [](int n) { return n <= 0 ? &BusyRegular5 : n == 1 ? &BusyBold7 : &BusyBold10; };
-  auto scaleOf = [](int n) -> uint8_t { return n == 3 ? 2 : 1; };
-  while (s > 0) {
-    const pk::TextBounds m = pk::measureText(fontOf(s), text, scaleOf(s));
+// Утверждённые шрифты панели по возрастанию: номер — то, что задаёт
+// конструктор (s1…s8). Тот же набор у предпросмотра на портале.
+struct FontStep {
+  const GFXfont *font;
+  uint8_t scale;
+};
+constexpr FontStep kFonts[] = {
+    {nullptr, 1},       {&BusyTiny, 1},   {&BusyRegular5, 1}, {&BusyCondensed7, 1}, {&BusyRegular7, 1},
+    {&BusyBold7, 1},    {&BusyRegular9, 1}, {&BusyBold10, 1},  {&BusyBold10, 2},
+};
+
+// Шрифт по ячейке, когда в конструкторе он не выбран.
+uint8_t autoFont(const Box &b) { return b.h >= 21 ? 7 : b.h >= 10 ? 5 : 2; }
+
+// Выбранный шрифт, а если он не помещается в ячейку — следующий меньший.
+uint8_t fitFont(uint8_t wanted, const Box &b, int height, const char *text) {
+  uint8_t s = wanted;
+  while (s > 1) {
+    const pk::TextBounds m = pk::measureText(kFonts[s].font, text, kFonts[s].scale);
     if (m.width <= b.w - 2 && m.height <= height) break;
     --s;
   }
+  return s;
+}
+
+// Текст элемента. Подпись занимает верхнюю строку. То же правило у
+// предпросмотра на портале (frontend-v2/src/components/device/pixel/render.ts).
+void sizedText(pk::Canvas &c, const Box &b, const char *text, Rgb color, const layout::Cell &cell,
+               const char *label = nullptr) {
+  const uint8_t wanted = cell.size ? cell.size : autoFont(b);
+  const bool withLabel = label && *label && (cell.label < 0 ? (b.h >= 21 && wanted <= 7) : cell.label > 0) && b.h >= 15;
+  const int top = withLabel ? b.y + 8 : b.y;
+  const int height = withLabel ? b.h - 8 : b.h;
+  const FontStep f = kFonts[fitFont(wanted, b, height, text)];
   const pk::Align align = cell.align == 0 ? pk::Align::Left : cell.align == 2 ? pk::Align::Right : pk::Align::Center;
   if (withLabel) textIn(c, &BusyTiny, b.x + 1, b.y, b.w - 2, 7, label, kGrey, align);
-  const pk::TextBounds m = pk::measureText(fontOf(s), text, scaleOf(s));
+  const pk::TextBounds m = pk::measureText(f.font, text, f.scale);
   const int left = cell.align == 0 ? b.x + 1 : cell.align == 2 ? b.x + b.w - 1 - m.width : b.x + (b.w - m.width) / 2;
-  pk::drawText(c, fontOf(s), left, top + (height - m.height) / 2, text, color, 255, 0, scaleOf(s));
+  pk::drawText(c, f.font, left, top + (height - m.height) / 2, text, color, 255, 0, f.scale);
 }
 
 void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed::Item &item, uint32_t now) {
@@ -393,7 +412,7 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
                                                       : modePaint(v, {72, 72, 74}, {44, 44, 46});
     pk::drawPlate(c, b.x, b.y, b.w, b.h, plate);
     layout::Cell text = cell;
-    text.size = b.h >= 10 ? 1 : 0;
+    text.size = b.h >= 10 ? 5 : 2;
     text.label = 0;
     sizedText(c, b, modeLabel(it.mode), v.active || v.fault ? kWhite : kDim, text);
     break;
@@ -412,7 +431,7 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
       if (it.hasTemp) snprintf(str, sizeof(str), "%dC", (int)lroundf(it.temp));
       else strlcpy(str, "--", sizeof(str));
       layout::Cell text = cell;
-      if (!text.size) text.size = b.h >= 32 ? 3 : b.h >= 15 ? 2 : 1;
+      if (!text.size) text.size = b.h >= 32 ? 8 : b.h >= 15 ? 7 : 5;
       text.label = 0;
       sizedText(c, b, str, kWhite, text);
     }

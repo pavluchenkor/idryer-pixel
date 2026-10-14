@@ -93,7 +93,7 @@ bool parse(const char *text, Screen &out) {
         if (!(cell.hasColor = colorOf(p, cell.color))) return false;
       } else if (*p >= '0' && *p <= '9') {
         const uint8_t value = *p++ - '0';
-        if (key == 's' && value <= 3) cell.size = value;
+        if (key == 's' && value <= 8) cell.size = value;
         else if (key == 'l') cell.label = value ? 1 : 0;
         else if (key == 'm' && value <= 3) cell.member = value;
         else if (key == 'a' && value <= 2) cell.align = value;

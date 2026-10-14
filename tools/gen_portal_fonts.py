@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-FONTS = ["BusyTiny", "BusyRegular5", "BusyRegular7", "BusyBold7", "BusyBold10", "BusySuperscript7"]
+FONTS = ["BusyTiny", "BusyRegular5", "BusyCondensed7", "BusyRegular7", "BusyRegular9", "BusyBold7", "BusyBold10", "BusySuperscript7"]
 SRC = Path(__file__).resolve().parent.parent / "lib" / "pixel-fonts" / "src"
 
 
