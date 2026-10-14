@@ -396,14 +396,22 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
   const Rgb custom = rgbOf(cell.color);
   char str[12];
   switch (cell.kind) {
-  case Kind::Name:
-    // Длинное имя идёт бегущей строкой. У правого края прижато вправо.
-    pk::drawTextBox(c, b.h >= 10 ? &BusyRegular7 : &BusyRegular5, b.x + 2, b.y + max(0, (b.h - 8) / 2), b.w - 3,
+  case Kind::Name: {
+    // Шрифт — выбранный в конструкторе, иначе по высоте ячейки; не помещается по
+    // высоте — следующий меньший. Длинное имя идёт бегущей строкой, по ширине
+    // шрифт не уменьшается. У правого края прижато вправо.
+    const uint8_t wanted = cell.size ? cell.size : (b.h >= 10 ? 4 : 2);
+    uint8_t s = wanted;
+    while (s > 1 && pk::measureText(kFonts[s].font, it.name, kFonts[s].scale).height > b.h) --s;
+    const FontStep f = kFonts[s];
+    const int textH = pk::measureText(f.font, it.name, f.scale).height;
+    pk::drawTextBox(c, f.font, b.x + 2, b.y + max(0, (b.h - textH) / 2), b.w - 3,
                     it.name, cell.hasColor ? custom : kDim,
                     cell.align == 0 ? pk::Align::Left : cell.align == 2 || cell.x + cell.w == 4 ? pk::Align::Right
                                                                                              : pk::Align::Center,
-                    now);
+                    now, 255, 0, f.scale);
     break;
+  }
   case Kind::Mode: {
     pk::PlateStyle plate;
     plate.radius = pk::fitRadius(b.w, b.h, 3);
@@ -412,7 +420,7 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
                                                       : modePaint(v, {72, 72, 74}, {44, 44, 46});
     pk::drawPlate(c, b.x, b.y, b.w, b.h, plate);
     layout::Cell text = cell;
-    text.size = b.h >= 10 ? 5 : 2;
+    if (!text.size) text.size = b.h >= 10 ? 5 : 2;
     text.label = 0;
     sizedText(c, b, modeLabel(it.mode), v.active || v.fault ? kWhite : kDim, text);
     break;
