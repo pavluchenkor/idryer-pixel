@@ -66,6 +66,8 @@ struct Item : Member {
   bool valid = false;
   char cursor[48] = ""; // имя элемента в кольце; возвращается порталу в запросе
   uint8_t index = 0;    // номер элемента в кольце; 0 — начало нового круга
+  char gif[32] = "";    // элемент ленты — анимация: имя файла в /gif
+  bool autoGif = true;  // анимация в начале круга: нет, если лента ставит их сама
   uint32_t receivedMs = 0;
   uint8_t memberCount = 1, membersReceived = 0;
   Member extra[kMaxMembers - 1];

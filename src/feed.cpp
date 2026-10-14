@@ -156,6 +156,8 @@ void onItem(JsonObjectConst args) {
   item.receivedMs = millis();
   strlcpy(item.cursor, cursor, sizeof(item.cursor));
   item.index = args["i"] | 0;
+  strlcpy(item.gif, args["gif"] | "", sizeof(item.gif));
+  item.autoGif = args["ag"] | true;
   item.memberCount = constrain((int)(args["mc"] | 1), 1, kMaxMembers);
   item.membersReceived = 1;
   item.graphsExpected = args["g"] | 0;
