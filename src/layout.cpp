@@ -81,6 +81,12 @@ bool parse(const char *text, Screen &out) {
       out.bg[n++] = *p;
     }
     out.bg[n] = 0;
+  } else if (*p == '%') {
+    // Системный фон — математикой (backdrop.h): «%sb» — стиль и цвет.
+    if (!p[1] || !p[2]) return false;
+    out.backdrop[0] = p[1];
+    out.backdrop[1] = p[2];
+    p += 3;
   }
   // Эффект поверх экрана: «~d». Незнакомый — не рисуется.
   if (*p == '~') {

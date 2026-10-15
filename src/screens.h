@@ -27,6 +27,9 @@ int nextPage(const feed::Item &item, int from);
 
 void draw(pk::Canvas &canvas, int page, const feed::Item &item, uint32_t nowMs);
 
+// Системный фон экрана математикой (backdrop.h). Рисовать первым. false — фона нет.
+bool drawBackdrop(pk::Canvas &canvas, const feed::Item &item, int page, uint32_t nowMs);
+
 // Эффект поверх экрана из конструктора (блик или кольцо). Рисовать после draw().
 void drawEffect(pk::Canvas &canvas, const feed::Item &item, int page, uint32_t nowMs);
 

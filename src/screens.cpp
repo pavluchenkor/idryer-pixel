@@ -2,6 +2,7 @@
 // Copyright 2026 Ruslan Pavluchenko
 
 #include "screens.h"
+#include "backdrop.h"
 
 #include <BusyBold10.h>
 #include <BusyBold7.h>
@@ -667,6 +668,15 @@ int nextPage(const feed::Item &item, int from) {
   for (int p = from + 1; p < kPageCount; ++p)
     if (builtinAvailable((Page)p, item)) return p;
   return -1;
+}
+
+bool drawBackdrop(pk::Canvas &canvas, const feed::Item &item, int page, uint32_t nowMs) {
+  if (item.error[0] || item.screenCount == 0 || page < 0 || page >= item.screenCount) return false;
+  const layout::Screen &screen = item.screens[page];
+  if (!screen.backdrop[0]) return false;
+  return backdrop::render(screen.backdrop[0], screen.backdrop[1], nowMs, [&](int x, int y, backdrop::Rgbf c) {
+    canvas.put(x, y, Rgb{(uint8_t)(c.r + 0.5f), (uint8_t)(c.g + 0.5f), (uint8_t)(c.b + 0.5f)});
+  });
 }
 
 void drawEffect(pk::Canvas &canvas, const feed::Item &item, int page, uint32_t nowMs) {

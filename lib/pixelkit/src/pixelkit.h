@@ -99,6 +99,15 @@ public:
   void clearClip() { clipOn_ = false; }
 
   // Обычное наложение: цвет поверх того, что уже есть, с прозрачностью.
+  // Записать точку как есть, без прозрачности и рамки — для заливки фона.
+  void put(int x, int y, Rgb c) {
+    if (x < 0 || y < 0 || x >= kWidth || y >= kHeight) return;
+    uint8_t *p = at(x, y);
+    p[0] = c.r;
+    p[1] = c.g;
+    p[2] = c.b;
+  }
+
   void blend(int x, int y, Rgb c, int alpha) {
     alpha = clipped(x, y, alpha);
     if (alpha <= 0) return;
