@@ -2,6 +2,7 @@
 // Copyright 2026 Ruslan Pavluchenko
 
 #include "feed.h"
+#include "assets.h"
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -79,6 +80,7 @@ void loop(uint32_t now) {
   StaticJsonDocument<128> doc;
   doc["after"] = after;
   doc["points"] = kGraphPoints;
+  doc["gh"] = assets::hash();
   s_link->mqttClient()->publishProduct("display/request", doc);
   s_lastRequestMs = now;
   s_everRequested = true;
@@ -157,8 +159,6 @@ void onItem(JsonObjectConst args) {
   item.receivedMs = millis();
   strlcpy(item.cursor, cursor, sizeof(item.cursor));
   item.index = args["i"] | 0;
-  strlcpy(item.gif, args["gif"] | "", sizeof(item.gif));
-  item.autoGif = args["ag"] | true;
   item.memberCount = constrain((int)(args["mc"] | 1), 1, kMaxMembers);
   item.membersReceived = 1;
   item.graphsExpected = args["g"] | 0;

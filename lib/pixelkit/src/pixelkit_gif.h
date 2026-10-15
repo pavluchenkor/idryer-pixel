@@ -6,6 +6,10 @@
 // PixelKit: анимация из GIF-файла в разделе LittleFS.
 // Кадры GIF — это изменения поверх предыдущего кадра, поэтому картинка
 // накапливается в собственном буфере и уже из него переносится на холст.
+//
+// Память: распаковщик (AnimatedGIF) — около 23 КБ внутри объекта, буфер
+// кадра — 8 КБ (RGB565) отдельным куском: так проигрывателю не нужен один
+// большой непрерывный блок кучи.
 
 #include <AnimatedGIF.h>
 #include <LittleFS.h>
@@ -19,9 +23,11 @@ public:
   // Открывает файл. Возвращает false, если файла нет или он не читается.
   bool open(const char *path) {
     close();
+    if (!frame_) frame_ = static_cast<uint16_t *>(malloc(kWidth * kHeight * sizeof(uint16_t)));
+    if (!frame_) return false;
     gif_.begin(GIF_PALETTE_RGB565_LE);
     if (!gif_.open(path, openFile, closeFile, readFile, seekFile, drawLine)) return false;
-    memset(frame_, 0, sizeof(frame_));
+    memset(frame_, 0, kWidth * kHeight * sizeof(uint16_t));
     width_ = gif_.getCanvasWidth();
     height_ = gif_.getCanvasHeight();
     opened_ = true;
@@ -32,6 +38,11 @@ public:
   void close() {
     if (opened_) gif_.close();
     opened_ = false;
+  }
+
+  ~GifPlayer() {
+    close();
+    free(frame_);
   }
 
   bool isOpen() const { return opened_; }
@@ -60,8 +71,10 @@ public:
     const int top = (kHeight - height_) / 2;
     for (int y = 0; y < height_ && y < kHeight; ++y)
       for (int x = 0; x < width_ && x < kWidth; ++x) {
-        const uint8_t *p = &frame_[(y * kWidth + x) * 3];
-        c.blend(left + x, top + y, {p[0], p[1], p[2]}, opacity);
+        const uint16_t p = frame_[y * kWidth + x];
+        const Rgb color{(uint8_t)(((p >> 11) & 0x1F) * 255 / 31), (uint8_t)(((p >> 5) & 0x3F) * 255 / 63),
+                        (uint8_t)((p & 0x1F) * 255 / 31)};
+        c.blend(left + x, top + y, color, opacity);
       }
   }
 
@@ -91,7 +104,7 @@ private:
     return gf->iPos;
   }
 
-  // Одна строка кадра: индексы палитры → RGB888 в накопительный буфер.
+  // Одна строка кадра: индексы палитры → RGB565 в накопительный буфер.
   static void drawLine(GIFDRAW *d) {
     GifPlayer *self = static_cast<GifPlayer *>(d->pUser);
     const int y = d->iY + d->y;
@@ -101,21 +114,18 @@ private:
       const int x = d->iX + i;
       if (x < 0 || x >= kWidth) continue;
       const uint8_t index = d->pPixels[i];
-      uint8_t *p = &self->frame_[(y * kWidth + x) * 3];
+      uint16_t &p = self->frame_[y * kWidth + x];
       if (d->ucHasTransparency && index == d->ucTransparent) {
         // Прозрачный пиксель: при «очистке фона» гасим, иначе оставляем прежний.
-        if (d->ucDisposalMethod == 2) p[0] = p[1] = p[2] = 0;
+        if (d->ucDisposalMethod == 2) p = 0;
         continue;
       }
-      const uint16_t c565 = palette[index];
-      p[0] = ((c565 >> 11) & 0x1F) * 255 / 31;
-      p[1] = ((c565 >> 5) & 0x3F) * 255 / 63;
-      p[2] = (c565 & 0x1F) * 255 / 31;
+      p = palette[index];
     }
   }
 
   AnimatedGIF gif_;
-  uint8_t frame_[kWidth * kHeight * 3] = {};
+  uint16_t *frame_ = nullptr;
   int width_ = 0, height_ = 0;
   bool opened_ = false;
   uint32_t nextFrameMs_ = 0;

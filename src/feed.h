@@ -28,8 +28,8 @@ namespace feed {
 // Ширина графика на экране, в точках. Портал сжимает сессию до этого числа.
 constexpr int kGraphPoints = 95;
 constexpr int kMaxWeights = 4;
-// Участников в группе (однотипные устройства на одном экране).
-constexpr int kMaxMembers = 4;
+// Участников своего экрана: камеры устройств и источники.
+constexpr int kMaxMembers = 8;
 // Пакет без обновлений дольше этого считается устаревшим и не показывается.
 constexpr uint32_t kStaleMs = 5 * 60 * 1000;
 
@@ -62,13 +62,11 @@ struct Member {
   int32_t durationMin = -1; // заданная длительность
 };
 
-// Элемент кольца: первый участник — сам элемент, остальные — у группы.
+// Элемент кольца: первый участник — сам элемент, остальные — у своего экрана.
 struct Item : Member {
   bool valid = false;
   char cursor[48] = ""; // имя элемента в кольце; возвращается порталу в запросе
   uint8_t index = 0;    // номер элемента в кольце; 0 — начало нового круга
-  char gif[32] = "";    // элемент ленты — анимация: имя файла в /gif
-  bool autoGif = true;  // анимация в начале круга: нет, если лента ставит их сама
   uint32_t receivedMs = 0;
   uint8_t memberCount = 1, membersReceived = 0;
   Member extra[kMaxMembers - 1];

@@ -3,9 +3,9 @@
 
 #pragma once
 
-// Анимации панели: GIF-файлы в разделе LittleFS.
+// Анимации панели: GIF-файлы в разделе LittleFS — фоны экранов.
 // Файлы присылает портал по трубе (idryer::PipeReceiver, вид груза «gif»),
-// удаляет — действием display.asset.delete.
+// только те, что нужны ленте; лишние удаляет действием display.asset.delete.
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
@@ -25,8 +25,11 @@ void onDelete(JsonObjectConst args);
 
 // Сколько анимаций на панели.
 int count();
-// Путь к следующей анимации по кругу; пустая строка — анимаций нет или
-// сейчас идёт приём файла.
-const char *nextPath();
+// Сумма списка файлов (8 hex) — панель шлёт её в запросе ленты, портал по ней
+// видит, что его копия списка разошлась с панелью.
+const char *hash();
+// Путь к анимации по имени файла; пустая строка — файла нет или он сейчас
+// принимается.
+const char *pathOf(const char *name);
 
 } // namespace assets

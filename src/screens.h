@@ -27,4 +27,7 @@ int nextPage(const feed::Item &item, int from);
 
 void draw(pk::Canvas &canvas, int page, const feed::Item &item, uint32_t nowMs);
 
+// Фон экрана — анимация: имя файла; пустая строка — фона нет.
+const char *backgroundOf(const feed::Item &item, int page);
+
 } // namespace screens

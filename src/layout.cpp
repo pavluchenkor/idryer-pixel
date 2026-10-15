@@ -66,10 +66,21 @@ bool colorOf(const char *&p, Color &out) {
 bool parse(const char *text, Screen &out) {
   out = Screen();
   const int rows = text[0] - '0';
-  if (rows < 2 || rows > 4 || text[1] != ':') return false;
+  if (rows < 2 || rows > 4) return false;
   out.rows = rows;
-
-  const char *p = text + 2;
+  const char *p = text + 1;
+  // Фон — анимация: «@имя.gif» до двоеточия.
+  if (*p == '@') {
+    size_t n = 0;
+    for (++p; *p && *p != ':'; ++p) {
+      const bool ok = isalnum((unsigned char)*p) || *p == '_' || *p == '-' || *p == '.';
+      if (!ok || n + 1 >= sizeof(out.bg)) return false;
+      out.bg[n++] = *p;
+    }
+    out.bg[n] = 0;
+  }
+  if (*p != ':') return false;
+  ++p;
   while (*p && out.cellCount < kMaxCells) {
     Cell cell{};
     cell.label = -1;
@@ -121,7 +132,7 @@ bool parse(const char *text, Screen &out) {
         const uint8_t value = *p++ - '0';
         if (key == 's' && value <= 8) cell.size = value;
         else if (key == 'l') cell.label = value ? 1 : 0;
-        else if (key == 'm' && value <= 3) cell.member = value;
+        else if (key == 'm' && value <= 7) cell.member = value;
         else if (key == 'a' && value <= 2) cell.align = value;
         else if (key == 'd') cell.depth = value;
         else if (key == 'b' && value <= 2) cell.back = value;
@@ -131,7 +142,8 @@ bool parse(const char *text, Screen &out) {
     out.cells[out.cellCount++] = cell;
     if (*p == ';') ++p;
   }
-  return out.cellCount > 0;
+  // Экран из одной анимации — без ячеек.
+  return out.cellCount > 0 || out.bg[0];
 }
 
 Box boxOf(const Cell &cell, uint8_t rows) {

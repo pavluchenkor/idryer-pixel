@@ -77,37 +77,52 @@ bool inTransition = false;
 uint32_t transitionStartMs = 0;
 pk::Transition transitionType = pk::Transition::CrossDissolve;
 
-// Что сейчас на экране: состояние связи, экран элемента ленты или анимация.
-// item == false — состояние связи. Анимация показывается перед первым
-// экраном элемента, с которого начинается новый круг ленты.
+// Что сейчас на экране: состояние связи или экран элемента ленты.
+// item == false — состояние связи.
 struct Shown {
   bool item = false;
   uint32_t generation = 0; // какой по счёту пакет ленты
   int page = 0;            // номер экрана элемента
-  bool gif = false;        // на экране анимация
-  bool gifItem = false;    // элемент ленты — анимация (иначе — заставка перед кругом)
-  bool operator!=(const Shown &o) const {
-    return item != o.item || generation != o.generation || page != o.page || gif != o.gif || gifItem != o.gifItem;
-  }
+  bool operator!=(const Shown &o) const { return item != o.item || generation != o.generation || page != o.page; }
 };
-constexpr uint32_t kGifMs = 8000; // время показа анимации
-// Проигрыватель занимает около 37 КБ, поэтому живёт в куче только пока
-// анимация на экране. Не хватило памяти — анимация пропускается.
+// Фон экрана — анимация. Проигрыватель (около 31 КБ) живёт в куче, только пока
+// экран с анимацией на панели. Не хватило памяти или нет файла — фон чёрный.
 pk::GifPlayer *gifPlayer = nullptr;
-
-bool openGif(const char *path) {
-  gifPlayer = new (std::nothrow) pk::GifPlayer();
-  if (gifPlayer && gifPlayer->open(path)) return true;
-  delete gifPlayer;
-  gifPlayer = nullptr;
-  return false;
-}
+char gifName[32] = ""; // какой фон сейчас выбран (открыт или ещё ждёт файла)
+uint32_t gifRetryMs = 0; // файла нет — когда проверить снова
 
 void closeGif() {
-  if (!gifPlayer) return;
-  gifPlayer->close();
+  if (gifPlayer) {
+    gifPlayer->close();
+    delete gifPlayer;
+    gifPlayer = nullptr;
+  }
+  gifName[0] = 0;
+}
+
+// Открыть анимацию-фон, если она сменилась. Файла ещё нет (портал его
+// доставляет) — проверка раз в 5 с, пока экран на панели.
+void useBackground(const char *name, uint32_t now) {
+  const bool same = strcmp(name, gifName) == 0;
+  if (same && (gifPlayer || !*name || (int32_t)(now - gifRetryMs) < 0)) return;
+  closeGif();
+  if (!*name) return;
+  strlcpy(gifName, name, sizeof(gifName));
+  const char *path = assets::pathOf(name);
+  if (!*path) {
+    if (!same) HAL_LOG_WARN("FEED", "background %s: no file yet", name);
+    gifRetryMs = now + 5000;
+    return;
+  }
+  gifPlayer = new (std::nothrow) pk::GifPlayer();
+  if (gifPlayer && gifPlayer->open(path)) {
+    HAL_LOG_INFO("FEED", "background %s", name);
+    return;
+  }
+  HAL_LOG_WARN("FEED", "background %s: no memory or bad file", name);
   delete gifPlayer;
   gifPlayer = nullptr;
+  gifRetryMs = now + 5000;
 }
 Shown shown;
 uint32_t pageSinceMs = 0;
@@ -166,34 +181,8 @@ void drawStatus(LinkState state, uint32_t now) {
 
 bool isLastPage(const feed::Item &item, int page) { return screens::nextPage(item, page) < 0; }
 
-// Начать показ элемента: анимация из ленты или первый экран. Файла анимации
-// на панели нет — элемент пропускается: на экране пусто, следующий уже запрошен.
-Shown startItem() {
-  const feed::Item &item = feed::current();
-  if (!item.gif[0]) return {true, feed::generation(), 0};
-  char path[48];
-  snprintf(path, sizeof(path), "/gif/%s", item.gif);
-  closeGif();
-  if (openGif(path)) {
-    HAL_LOG_INFO("FEED", "animation %s", item.gif);
-    return {true, feed::generation(), 0, true, true};
-  }
-  HAL_LOG_WARN("FEED", "animation %s: no file or memory, skipped", item.gif);
-  feed::wantNext();
-  return {true, feed::generation(), 0, false, true};
-}
-
-// Следующий элемент уже текущий. С него начинается новый круг — перед ним
-// заставка-анимация, если лента не ставит анимации сама.
-Shown nextItem() {
-  const feed::Item &item = feed::current();
-  if (item.index == 0 && item.autoGif && !item.gif[0]) {
-    const char *path = assets::nextPath();
-    closeGif();
-    if (*path && openGif(path)) return {true, feed::generation(), 0, true};
-  }
-  return startItem();
-}
+// Начать показ элемента: первый экран.
+Shown startItem() { return {true, feed::generation(), 0}; }
 
 // Что показывать в этом кадре. Вызывать под замком ленты.
 Shown chooseShown(LinkState state, uint32_t now) {
@@ -208,19 +197,6 @@ Shown chooseShown(LinkState state, uint32_t now) {
   if (feed::urgent() && feed::advance(now)) return startItem();
 
   const feed::Item &item = feed::current();
-  // Анимация — элемент ленты: идёт столько же, сколько экран, затем следующий
-  // элемент. Следующий не пришёл — анимация идёт дальше.
-  if (shown.gifItem) {
-    feed::wantNext();
-    if (shown.gif && now - pageSinceMs < settings::pageMs()) return shown;
-    if (feed::advance(now)) return nextItem();
-    return shown;
-  }
-  // Заставка перед кругом отыграла — первый экран элемента.
-  if (shown.gif) {
-    if (now - pageSinceMs < kGifMs) return shown;
-    return {true, shown.generation, 0};
-  }
   // На последнем экране элемента следующий пакет запрашивается заранее.
   if (isLastPage(item, shown.page)) feed::wantNext();
   if (now - pageSinceMs < settings::pageMs()) return shown;
@@ -229,7 +205,7 @@ Shown chooseShown(LinkState state, uint32_t now) {
   if (page >= 0) return {true, shown.generation, page};
   // Экраны элемента кончились: следующий элемент, а если он ещё не пришёл —
   // экраны текущего по второму кругу.
-  if (feed::advance(now)) return nextItem();
+  if (feed::advance(now)) return startItem();
   return {true, feed::generation(), 0};
 }
 
@@ -274,17 +250,22 @@ void renderTask(void *) {
       pageSinceMs = now;
       transitionStartMs = now;
       inTransition = true;
-    } else if (turn && !shown.gif) {
+    } else if (turn) {
       pageSinceMs = now;
     }
-    if (!shown.gif) closeGif();
+    // Фон экрана — анимация: открыть при смене экрана, закрыть, когда не нужна.
+    useBackground(shown.item ? screens::backgroundOf(feed::current(), shown.page) : "", now);
 
     canvas.clear();
-    if (shown.gif && gifPlayer) {
-      gifPlayer->update(now);
-      gifPlayer->draw(canvas);
-    } else if (shown.item && !shown.gifItem) screens::draw(canvas, shown.page, feed::current(), now);
-    else drawStatus(shownState, now);
+    if (shown.item) {
+      if (gifPlayer) {
+        gifPlayer->update(now);
+        gifPlayer->draw(canvas);
+      }
+      screens::draw(canvas, shown.page, feed::current(), now);
+    } else {
+      drawStatus(shownState, now);
+    }
     feed::unlock();
 
     if (inTransition) {

@@ -5,6 +5,7 @@
 
 #include <LittleFS.h>
 #include <pipe_receiver.h>
+#include <utility>
 
 
 namespace assets {
@@ -17,7 +18,7 @@ constexpr uint32_t kReserveBytes = 64 * 1024;
 
 char s_names[kMaxFiles][32];
 int s_count = 0;
-int s_next = 0;
+char s_hash[9] = "811c9dc5";
 File s_part;
 char s_target[48] = "";
 char s_path[48] = "";
@@ -34,7 +35,17 @@ void rescan() {
     if (!f.isDirectory() && len > 4 && strcmp(name + len - 4, ".gif") == 0)
       strlcpy(s_names[s_count++], name, sizeof(s_names[0]));
   }
-  if (s_next >= s_count) s_next = 0;
+  // Сумма списка — для портала: FNV-1a по именам по алфавиту через \n.
+  int order[kMaxFiles];
+  for (int i = 0; i < s_count; ++i) order[i] = i;
+  for (int i = 1; i < s_count; ++i)
+    for (int j = i; j > 0 && strcmp(s_names[order[j - 1]], s_names[order[j]]) > 0; --j) std::swap(order[j - 1], order[j]);
+  uint32_t hash = 0x811c9dc5;
+  for (int i = 0; i < s_count; ++i) {
+    if (i) hash = (hash ^ '\n') * 0x01000193;
+    for (const char *c = s_names[order[i]]; *c; ++c) hash = (hash ^ (uint8_t)*c) * 0x01000193;
+  }
+  snprintf(s_hash, sizeof(s_hash), "%08lx", (unsigned long)hash);
 }
 
 // Имя файла от портала: только буквы, цифры, «-» и «_», расширение .gif.
@@ -116,11 +127,18 @@ void onDelete(JsonObjectConst args) {
 
 int count() { return s_count; }
 
-const char *nextPath() {
-  if (s_receiving || s_count == 0) return "";
-  snprintf(s_path, sizeof(s_path), "%s/%s", kDir, s_names[s_next]);
-  s_next = (s_next + 1) % s_count;
-  return s_path;
+const char *hash() { return s_hash; }
+
+const char *pathOf(const char *name) {
+  if (!name || !*name) return "";
+  for (int i = 0; i < s_count; ++i) {
+    if (strcmp(s_names[i], name) != 0) continue;
+    snprintf(s_path, sizeof(s_path), "%s/%s", kDir, name);
+    // Файл как раз перезаписывается — пока не трогаем.
+    if (s_receiving && strcmp(s_target, s_path) == 0) return "";
+    return s_path;
+  }
+  return "";
 }
 
 } // namespace assets

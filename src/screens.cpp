@@ -661,6 +661,11 @@ int nextPage(const feed::Item &item, int from) {
   return -1;
 }
 
+const char *backgroundOf(const feed::Item &item, int page) {
+  if (item.error[0] || item.screenCount == 0 || page < 0 || page >= item.screenCount) return "";
+  return item.screens[page].bg;
+}
+
 void draw(pk::Canvas &canvas, int page, const feed::Item &item, uint32_t nowMs) {
   if (item.error[0]) {
     screenFault(canvas, item, nowMs);
