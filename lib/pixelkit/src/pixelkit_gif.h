@@ -65,10 +65,12 @@ public:
   }
 
   // Переносит текущий кадр на холст, по центру, с прозрачностью.
-  void draw(Canvas &c, int opacity = 255) const {
+  void draw(Canvas &c, int opacity = 255) const { drawAt(c, (kWidth - width_) / 2, (kHeight - height_) / 2, opacity); }
+
+  // Переносит текущий кадр на холст левым верхним углом в (left, top) —
+  // анимация в ячейке экрана.
+  void drawAt(Canvas &c, int left, int top, int opacity = 255) const {
     if (!opened_) return;
-    const int left = (kWidth - width_) / 2;
-    const int top = (kHeight - height_) / 2;
     for (int y = 0; y < height_ && y < kHeight; ++y)
       for (int x = 0; x < width_ && x < kWidth; ++x) {
         const uint16_t p = frame_[y * kWidth + x];

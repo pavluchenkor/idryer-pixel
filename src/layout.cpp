@@ -19,6 +19,7 @@ bool kindOf(char c, Kind &kind) {
   case 'C': kind = Kind::Chart; return true;
   case 'Y': kind = Kind::Icon; return true;
   case 'W': kind = Kind::Wifi; return true;
+  case 'A': kind = Kind::Anim; return true;
   default: return false;
   }
 }
@@ -65,6 +66,7 @@ bool colorOf(const char *&p, Color &out) {
 
 bool parse(const char *text, Screen &out) {
   out = Screen();
+  out.gifCell = -1;
   const int rows = text[0] - '0';
   if (rows < 2 || rows > 4) return false;
   out.rows = rows;
@@ -107,6 +109,17 @@ bool parse(const char *text, Screen &out) {
       cell.field = fieldOf(*p);
       if (cell.field == Field::None) return false;
       ++p;
+    } else if (cell.kind == Kind::Anim) {
+      // Имя файла — до конца ячейки. Анимация на экране одна.
+      if (out.bg[0]) return false;
+      size_t n = 0;
+      for (; *p && *p != ';'; ++p) {
+        const bool ok = isalnum((unsigned char)*p) || *p == '_' || *p == '-' || *p == '.';
+        if (!ok || n + 1 >= sizeof(out.bg)) return false;
+        out.bg[n++] = *p;
+      }
+      out.bg[n] = 0;
+      out.gifCell = out.cellCount;
     } else if (cell.kind == Kind::Icon) {
       // Код иконки — две строчные буквы; какой именно набор знает прошивка.
       for (int i = 0; i < 2; ++i, ++p) {

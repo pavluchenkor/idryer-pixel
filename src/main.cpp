@@ -100,9 +100,9 @@ void closeGif() {
   gifName[0] = 0;
 }
 
-// Открыть анимацию-фон, если она сменилась. Файла ещё нет (портал его
-// доставляет) — проверка раз в 5 с, пока экран на панели.
-void useBackground(const char *name, uint32_t now) {
+// Открыть анимацию экрана (фон или ячейка), если она сменилась. Файла ещё нет
+// (портал его доставляет) — проверка раз в 5 с, пока экран на панели.
+void useAnimation(const char *name, uint32_t now) {
   const bool same = strcmp(name, gifName) == 0;
   if (same && (gifPlayer || !*name || (int32_t)(now - gifRetryMs) < 0)) return;
   closeGif();
@@ -110,16 +110,16 @@ void useBackground(const char *name, uint32_t now) {
   strlcpy(gifName, name, sizeof(gifName));
   const char *path = assets::pathOf(name);
   if (!*path) {
-    if (!same) HAL_LOG_WARN("FEED", "background %s: no file yet", name);
+    if (!same) HAL_LOG_WARN("FEED", "animation %s: no file yet", name);
     gifRetryMs = now + 5000;
     return;
   }
   gifPlayer = new (std::nothrow) pk::GifPlayer();
   if (gifPlayer && gifPlayer->open(path)) {
-    HAL_LOG_INFO("FEED", "background %s", name);
+    HAL_LOG_INFO("FEED", "animation %s", name);
     return;
   }
-  HAL_LOG_WARN("FEED", "background %s: no memory or bad file", name);
+  HAL_LOG_WARN("FEED", "animation %s: no memory or bad file", name);
   delete gifPlayer;
   gifPlayer = nullptr;
   gifRetryMs = now + 5000;
@@ -253,14 +253,15 @@ void renderTask(void *) {
     } else if (turn) {
       pageSinceMs = now;
     }
-    // Фон экрана — анимация: открыть при смене экрана, закрыть, когда не нужна.
-    useBackground(shown.item ? screens::backgroundOf(feed::current(), shown.page) : "", now);
+    // Анимация экрана (фон или ячейка): открыть при смене экрана, закрыть, когда не нужна.
+    layout::Box animBox{0, 0, 128, 32};
+    useAnimation(shown.item ? screens::animationOf(feed::current(), shown.page, animBox) : "", now);
 
     canvas.clear();
     if (shown.item) {
       if (gifPlayer) {
         gifPlayer->update(now);
-        gifPlayer->draw(canvas);
+        gifPlayer->drawAt(canvas, animBox.x, animBox.y);
       }
       screens::draw(canvas, shown.page, feed::current(), now);
     } else {

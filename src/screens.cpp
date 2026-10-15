@@ -579,6 +579,9 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
     pk::drawLevel(c, left, b.y + (b.h - maxH) / 2, 4, level, barW, maxH, hasFore ? fore : Rgb{48, 209, 88}, Rgb{58, 58, 60});
     break;
   }
+  case Kind::Anim:
+    // Анимацию рисует проигрыватель до ячеек (main.cpp), здесь ничего.
+    break;
   case Kind::Icon: {
     // Иконка из набора контракта, в натуральную величину по центру ячейки. Цвет — ячейки, иначе белый.
     const idryer::PixelIcon *icon = idryer::pixelIconOf(cell.icon);
@@ -661,9 +664,12 @@ int nextPage(const feed::Item &item, int from) {
   return -1;
 }
 
-const char *backgroundOf(const feed::Item &item, int page) {
+const char *animationOf(const feed::Item &item, int page, layout::Box &box) {
+  box = {0, 0, 128, 32};
   if (item.error[0] || item.screenCount == 0 || page < 0 || page >= item.screenCount) return "";
-  return item.screens[page].bg;
+  const layout::Screen &screen = item.screens[page];
+  if (screen.gifCell >= 0 && screen.gifCell < screen.cellCount) box = layout::boxOf(screen.cells[screen.gifCell], screen.rows);
+  return screen.bg;
 }
 
 void draw(pk::Canvas &canvas, int page, const feed::Item &item, uint32_t nowMs) {

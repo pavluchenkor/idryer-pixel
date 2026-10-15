@@ -12,11 +12,14 @@
 //   3@cat.gif:0041N
 // @имя — фон экрана: анимация из раздела файлов (/gif/имя) на весь экран,
 // ячейки рисуются поверх. Файла нет — фон чёрный. Ячеек может не быть.
+// A<имя> — анимация в ячейке: файл уже подогнан порталом под её размер, имя
+// до конца ячейки. На экране одна анимация: фон или ячейка.
 // Ячейка: четыре цифры x y w h (в клетках сетки), буква элемента, затем по
 // необходимости поле и свойства:
 //   элемент  N имя · M режим · T плашка температуры · V значение · P полоса
 //            прогресса · C график · W уровень Wi-Fi полосками ·
 //            (I и E — старая запись V r и V e) ·
+//            A анимация (за буквой — имя файла, см. выше) ·
 //            Y иконка (за буквой — двухбуквенный код из набора контракта,
 //            `_generated/pixel_icons.h`; незнакомый код не рисуется)
 //   поле     (у V и C) t воздух · T цель · h влажность · H нагреватель ·
@@ -53,7 +56,7 @@ namespace layout {
 constexpr int kMaxScreens = 5; // на один элемент ленты
 constexpr int kMaxCells = 12;
 
-enum class Kind : uint8_t { Name, Mode, Temp, Value, Progress, Chart, Icon, Wifi };
+enum class Kind : uint8_t { Name, Mode, Temp, Value, Progress, Chart, Icon, Wifi, Anim };
 
 enum class Field : uint8_t {
   None, Temp, Target, Hum, HeaterTemp, Power, Fan, Vent, Signal, Remain, Elapsed,
@@ -83,7 +86,8 @@ struct Cell {
 
 struct Screen {
   uint8_t rows; // 2, 3 или 4
-  char bg[32];  // фон — анимация: имя файла в /gif; пусто — без фона
+  char bg[32];  // анимация: имя файла в /gif; пусто — без анимации
+  int8_t gifCell; // где она: -1 — фон всего экрана, иначе номер ячейки A
   uint8_t cellCount;
   Cell cells[kMaxCells];
 };
