@@ -75,12 +75,18 @@ bool parse(const char *text, Screen &out) {
   // Фон — анимация: «@имя.gif» до двоеточия.
   if (*p == '@') {
     size_t n = 0;
-    for (++p; *p && *p != ':'; ++p) {
+    for (++p; *p && *p != ':' && *p != '~'; ++p) {
       const bool ok = isalnum((unsigned char)*p) || *p == '_' || *p == '-' || *p == '.';
       if (!ok || n + 1 >= sizeof(out.bg)) return false;
       out.bg[n++] = *p;
     }
     out.bg[n] = 0;
+  }
+  // Эффект поверх экрана: «~d». Незнакомый — не рисуется.
+  if (*p == '~') {
+    ++p;
+    if (*p == 'd' || *p == 'h' || *p == 'v' || *p == 'r') out.fx = *p;
+    if (*p && *p != ':') ++p;
   }
   if (*p != ':') return false;
   ++p;

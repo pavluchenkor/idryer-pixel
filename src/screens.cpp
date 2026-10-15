@@ -669,6 +669,22 @@ int nextPage(const feed::Item &item, int from) {
   return -1;
 }
 
+void drawEffect(pk::Canvas &canvas, const feed::Item &item, int page, uint32_t nowMs) {
+  if (item.error[0] || item.screenCount == 0 || page < 0 || page >= item.screenCount) return;
+  const char fx = item.screens[page].fx;
+  if (fx == 'r') {
+    pk::drawRing(canvas, 0, 0, 128, 32, pk::Ring{}, nowMs);
+    return;
+  }
+  if (fx != 'd' && fx != 'h' && fx != 'v') return;
+  // Как перелив на плашке температуры: проход и пауза.
+  pk::Shine shine;
+  shine.dir = fx == 'h' ? pk::Dir::Horizontal : fx == 'v' ? pk::Dir::Vertical : pk::Dir::Diagonal;
+  shine.strength = 60;
+  shine.pauseMs = 2600;
+  pk::drawShine(canvas, 0, 0, 128, 32, 0, shine, nowMs);
+}
+
 const char *animationOf(const feed::Item &item, int page, layout::Box &box) {
   box = {0, 0, 128, 32};
   if (item.error[0] || item.screenCount == 0 || page < 0 || page >= item.screenCount) return "";

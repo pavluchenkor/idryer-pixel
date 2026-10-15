@@ -264,6 +264,7 @@ void renderTask(void *) {
         gifPlayer->drawAt(canvas, animBox.x, animBox.y);
       }
       screens::draw(canvas, shown.page, feed::current(), now);
+      screens::drawEffect(canvas, feed::current(), shown.page, now);
     } else {
       drawStatus(shownState, now);
     }

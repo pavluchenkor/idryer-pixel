@@ -27,6 +27,9 @@ int nextPage(const feed::Item &item, int from);
 
 void draw(pk::Canvas &canvas, int page, const feed::Item &item, uint32_t nowMs);
 
+// Эффект поверх экрана из конструктора (блик или кольцо). Рисовать после draw().
+void drawEffect(pk::Canvas &canvas, const feed::Item &item, int page, uint32_t nowMs);
+
 // Анимация экрана: имя файла и где её рисовать (весь экран или ячейка);
 // пустая строка — анимации нет.
 const char *animationOf(const feed::Item &item, int page, layout::Box &box);
