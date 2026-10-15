@@ -259,29 +259,24 @@ void renderTask(void *) {
 
     canvas.clear();
     if (shown.item) {
-      // Системный фон: время расчёта кадра — в журнал раз в 30 с (наибольшее).
-      static uint32_t backdropMaxUs = 0, backdropLogMs = 0;
-      static char backdropStyle = 0;
+      // Время расчёта кадра (фоны математикой, анимация, ячейки) — в журнал
+      // раз в 30 с, наибольшее. Бюджет кадра — 33 мс.
+      static uint32_t frameMaxUs = 0, frameLogMs = 0;
       const uint32_t t0 = micros();
-      if (screens::drawBackdrop(canvas, feed::current(), shown.page, now)) {
-        const uint32_t spent = micros() - t0;
-        const char style = feed::current().screens[shown.page].backdrop[0];
-        if (spent > backdropMaxUs) {
-          backdropMaxUs = spent;
-          backdropStyle = style;
-        }
-        if (now - backdropLogMs >= 30000) {
-          HAL_LOG_INFO("FEED", "backdrop frame max %lu us (style %c)", (unsigned long)backdropMaxUs, backdropStyle);
-          backdropMaxUs = 0;
-          backdropLogMs = now;
-        }
-      }
+      screens::drawBackdrop(canvas, feed::current(), shown.page, now);
       if (gifPlayer) {
         gifPlayer->update(now);
         gifPlayer->drawAt(canvas, animBox.x, animBox.y);
       }
       screens::draw(canvas, shown.page, feed::current(), now);
       screens::drawEffect(canvas, feed::current(), shown.page, now);
+      const uint32_t spent = micros() - t0;
+      if (spent > frameMaxUs) frameMaxUs = spent;
+      if (now - frameLogMs >= 30000) {
+        HAL_LOG_INFO("FEED", "frame max %lu us", (unsigned long)frameMaxUs);
+        frameMaxUs = 0;
+        frameLogMs = now;
+      }
     } else {
       drawStatus(shownState, now);
     }

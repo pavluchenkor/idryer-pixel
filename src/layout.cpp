@@ -162,6 +162,11 @@ bool parse(const char *text, Screen &out) {
       } else if (key == 't' && *p == '#') {
         ++p;
         if (!(cell.hasTextColor = colorOf(p, cell.textColor))) return false;
+      } else if (key == '%') {
+        if (!p[0] || p[0] == ';' || !p[1] || p[1] == ';') return false;
+        cell.backdrop[0] = p[0];
+        cell.backdrop[1] = p[1];
+        p += 2;
       } else if (key == 'y') {
         for (int i = 0; i < 2; ++i, ++p) {
           if (*p < 'a' || *p > 'z') return false;

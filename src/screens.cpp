@@ -465,6 +465,19 @@ void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, c
   pk::drawText(c, f.font, left, top + (height - m.height) / 2, text, color, 255, kTextShadow, f.scale);
 }
 
+// Фон ячейки математикой: окно в рисунок всего экрана, со скруглением плашки.
+// false — код незнаком, фон рисуется цветом.
+bool cellBackdrop(pk::Canvas &c, const layout::Cell &cell, const Box &box, int radius, uint32_t now) {
+  if (!cell.backdrop[0]) return false;
+  return backdrop::render(
+      cell.backdrop[0], cell.backdrop[1], now,
+      [&](int x, int y, backdrop::Rgbf f) {
+        const int cov = radius ? pk::coverage(x - box.x, y - box.y, box.w, box.h, radius) : 255;
+        if (cov) c.blend(x, y, Rgb{(uint8_t)(f.r + 0.5f), (uint8_t)(f.g + 0.5f), (uint8_t)(f.b + 0.5f)}, cov);
+      },
+      backdrop::Area{box.x, box.y, box.x + box.w, box.y + box.h});
+}
+
 // text — тексты ячеек X этого экрана (layout::Screen::text).
 void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char *text, const feed::Item &item, uint32_t now) {
   // Значения берутся у участника, которому назначена ячейка; графики есть
@@ -478,7 +491,9 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char 
   // ячейки — закрывает зазор, соседние залитые ячейки сливаются.
   const bool back = cell.back != 0;
   const Box pb = plateBox(b, cell, rows);
-  if (back) {
+  const bool computed = back && (cell.back == 1 ? cellBackdrop(c, cell, pb, pk::fitRadius(pb.w, pb.h, 3), now)
+                                                : cellBackdrop(c, cell, b, 0, now));
+  if (back && !computed) {
     if (cell.back == 1) {
       pk::PlateStyle plate;
       plate.radius = pk::fitRadius(pb.w, pb.h, 3);
@@ -496,7 +511,7 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char 
   // Свой цвет текста — всегда; без него на фоне белый или чёрный по яркости
   // фона, без фона — цвет элемента (старая запись) или цвет поля.
   const Rgb backBase = cell.modeColor ? Rgb{0, 0, 0} : cell.hasColor ? custom : Rgb{58, 58, 60};
-  const bool lightBack = back && (299 * backBase.r + 587 * backBase.g + 114 * backBase.b) / 1000 > 150;
+  const bool lightBack = back && !computed && (299 * backBase.r + 587 * backBase.g + 114 * backBase.b) / 1000 > 150;
   const bool hasFore = cell.hasTextColor || back || cell.hasColor || cell.modeColor;
   const Rgb fore = cell.hasTextColor ? rgbOf(cell.textColor)
                  : back             ? (lightBack ? pk::kBlack : kWhite)

@@ -90,12 +90,18 @@ inline float expNeg(float x) {
 
 constexpr Rgbf kWhite = {255, 255, 255};
 
+// Область кадра: [x0, x1) × [y0, y1) в точках экрана. Фон ячейки — окно в
+// рисунок всего экрана: те же координаты, без сжатия; считаются только точки
+// окна.
+struct Area { int x0, y0, x1, y1; };
+constexpr Area kFull = {0, 0, kW, kH};
+
 // ── Стили ───────────────────────────────────────────────────────────────────
 
-template <class Set> void waves(const Palette &c, float p, Set set) {
+template <class Set> void waves(const Palette &c, float p, const Area &a, Set set) {
   struct Band { float k, a, off, amp, w; };
   static const Band bands[] = {{1, 7, 14, 0.55f, 3.2f}, {2, 5, 19, 0.4f, 2.4f}, {-1, 6, 10, 0.3f, 4.5f}};
-  for (int x = 0; x < kW; ++x) {
+  for (int x = a.x0; x < a.x1; ++x) {
     float yc[3];
     static const float invW[3] = {1 / bands[0].w, 1 / bands[1].w, 1 / bands[2].w};
     for (int b = 0; b < 3; ++b) {
@@ -104,7 +110,7 @@ template <class Set> void waves(const Palette &c, float p, Set set) {
       yc[b] = bd.off + bd.a * turnSin(x * kInvW * k + p * sign);
     }
     const float shade = 0.15f * turnSin(x * kInvW + p);
-    for (int y = 0; y < kH; ++y) {
+    for (int y = a.y0; y < a.y1; ++y) {
       Rgbf col = mix(c.dark, c.base, 0.35f + 0.65f * (1 - y * kInvH) * 0.6f + shade);
       for (int b = 0; b < 3; ++b) {
         const float d = fabsf(y - yc[b]) * invW[b];
@@ -115,7 +121,7 @@ template <class Set> void waves(const Palette &c, float p, Set set) {
   }
 }
 
-template <class Set> void flow(const Palette &c, float p, Set set) {
+template <class Set> void flow(const Palette &c, float p, const Area &a, Set set) {
   // Расстояние от центра для кольцевой волны — одно на все кадры.
   static uint16_t ring[kH][kW]; // hypot/70 в 1/4096 оборота
   static bool ready = false;
@@ -125,19 +131,19 @@ template <class Set> void flow(const Palette &c, float p, Set set) {
     ready = true;
   }
   float sx[kW], sy[kH], sxy[kW + kH];
-  for (int x = 0; x < kW; ++x) sx[x] = turnSin(x * (1 / 64.0f) + p);
-  for (int y = 0; y < kH; ++y) sy[y] = turnSin(y * (1 / 24.0f) - p);
-  for (int s = 0; s < kW + kH; ++s) sxy[s] = turnSin(s * (1 / 80.0f) + 2 * p);
+  for (int x = a.x0; x < a.x1; ++x) sx[x] = turnSin(x * (1 / 64.0f) + p);
+  for (int y = a.y0; y < a.y1; ++y) sy[y] = turnSin(y * (1 / 24.0f) - p);
+  for (int s = a.x0 + a.y0; s < a.x1 + a.y1 - 1; ++s) sxy[s] = turnSin(s * (1 / 80.0f) + 2 * p);
   const Rgbf mid = mix(c.dark, c.base, 0.85f);
-  for (int y = 0; y < kH; ++y)
-    for (int x = 0; x < kW; ++x) {
+  for (int y = a.y0; y < a.y1; ++y)
+    for (int x = a.x0; x < a.x1; ++x) {
       const float v = sx[x] + sy[y] + sxy[x + y] + turnSin(ring[y][x] * (1 / 4096.0f) - p);
       const float t = (v + 4) * 0.125f;
       set(x, y, t < 0.7f ? mix(c.dark, c.base, t * (0.85f / 0.7f)) : mix(mid, c.light, (t - 0.7f) * (0.45f / 0.3f)));
     }
 }
 
-template <class Set> void lights(const Palette &c, float p, Set set) {
+template <class Set> void lights(const Palette &c, float p, const Area &a, Set set) {
   struct Light { float x, y, r, bright; };
   Light ls[9];
   for (int i = 0; i < 9; ++i) {
@@ -148,7 +154,7 @@ template <class Set> void lights(const Palette &c, float p, Set set) {
   // По столбцу: какие огни (и с каким переносом через край) его задевают — в
   // порядке огней, как в превью: наложение идёт по очереди.
   struct Hit { const Light *l; float dx, invR2; };
-  for (int x = 0; x < kW; ++x) {
+  for (int x = a.x0; x < a.x1; ++x) {
     Hit hits[27];
     int n = 0;
     for (const Light &l : ls)
@@ -156,7 +162,7 @@ template <class Set> void lights(const Palette &c, float p, Set set) {
         const float dx = x - l.x - k * kW;
         if (fabsf(dx) < l.r * 1.4f) hits[n++] = {&l, dx, 1 / (l.r * l.r)};
       }
-    for (int y = 0; y < kH; ++y) {
+    for (int y = a.y0; y < a.y1; ++y) {
       Rgbf col = mix(c.dark, c.base, 0.25f + 0.25f * (y * kInvH));
       for (int h = 0; h < n; ++h) {
         const Light &l = *hits[h].l;
@@ -170,7 +176,7 @@ template <class Set> void lights(const Palette &c, float p, Set set) {
   }
 }
 
-template <class Set> void silk(const Palette &c, float p, Set set) {
+template <class Set> void silk(const Palette &c, float p, const Area &a, Set set) {
   struct Ribbon { float y, amp, k, speed; int strands; float width, twist, bright, body; };
   static const Ribbon rs[] = {{16, 10, 0.8f, 1, 12, 4.5f, 1.5f, 0.09f, 0.22f}, {13, 7, 1.6f, -1, 9, 3, 2.2f, 0.08f, 0.14f}};
   float light[kH];
@@ -180,7 +186,7 @@ template <class Set> void silk(const Palette &c, float p, Set set) {
     const float gy = (y - 10) * (1 / 18.0f);
     glowY[y] = expNeg(gy * gy);
   }
-  for (int x = 0; x < kW; ++x) {
+  for (int x = a.x0; x < a.x1; ++x) {
     const float gx = (x - 100) * (1 / 45.0f), glowX = expNeg(gx * gx);
     for (int y = 0; y < kH; ++y) light[y] = 0;
     for (const Ribbon &r : rs) {
@@ -188,7 +194,7 @@ template <class Set> void silk(const Palette &c, float p, Set set) {
       const float half = r.width * (0.35f + 0.65f * fabsf(turnCos(r.twist * x * kInvW - r.speed * p)));
       const float span = half > 0.8f ? half : 0.8f, invSpan = 1 / span;
       for (int y = (int)ceilf(centre - 1.2f * span); y <= (int)floorf(centre + 1.2f * span); ++y) {
-        if (y < 0 || y >= kH) continue;
+        if (y < a.y0 || y >= a.y1) continue;
         const float dc = (y - centre) * invSpan;
         if (fabsf(dc) < 1.2f) light[y] += r.body * expNeg(dc * dc * 1.5f);
       }
@@ -196,13 +202,13 @@ template <class Set> void silk(const Palette &c, float p, Set set) {
       for (int i = 0; i < r.strands; ++i) {
         const float yc = centre + (i * (2.0f / (r.strands - 1)) - 1) * half;
         for (int y = (int)ceilf(yc - 1.6f); y <= (int)floorf(yc + 1.6f); ++y) {
-          if (y < 0 || y >= kH) continue;
+          if (y < a.y0 || y >= a.y1) continue;
           const float d = fabsf(y - yc);
           if (d < 1.6f) light[y] += r.bright * expNeg(d * d * 3);
         }
       }
     }
-    for (int y = 0; y < kH; ++y) {
+    for (int y = a.y0; y < a.y1; ++y) {
       Rgbf col = mix(c.dark, c.base, 0.15f + 0.45f * glowX * glowY[y]);
       col = mix(col, c.light, light[y] < 1 ? light[y] : 1);
       if (light[y] > 0.7f) {
@@ -214,14 +220,14 @@ template <class Set> void silk(const Palette &c, float p, Set set) {
   }
 }
 
-template <class Set> void aurora(const Palette &c, float p, Set set) {
-  for (int x = 0; x < kW; ++x) {
+template <class Set> void aurora(const Palette &c, float p, const Area &a, Set set) {
+  for (int x = a.x0; x < a.x1; ++x) {
     const float yc = 26 - x * 0.16f + 6 * turnSin(x * (kInvW / 1.2f) + p);
     const float wobble = 0.4f * turnSin(x * kInvW - p);
     const float pulse = 0.5f + 0.5f * turnSin(x * kInvW - p);
     const float y2 = 6 + 4 * turnSin(x * kInvW * 0.7f - p);
     const Rgbf back = mix(c.dark, c.base, 0.3f + 0.35f * (x * kInvW));
-    for (int y = 0; y < kH; ++y) {
+    for (int y = a.y0; y < a.y1; ++y) {
       const float d = (y - yc) * (1 / 9.0f);
       const float strands = 0.7f + 0.3f * turnSin((y - yc) * (1 / 6.0f) + wobble);
       Rgbf col = mix(back, c.light, 0.75f * expNeg(d * d * 1.2f) * strands);
@@ -234,17 +240,24 @@ template <class Set> void aurora(const Palette &c, float p, Set set) {
   }
 }
 
-// Кадр фона: set(x, y, Rgbf) для каждой точки. false — код незнаком, ничего не нарисовано.
-template <class Set> bool render(char style, char color, uint32_t nowMs, Set set) {
+// Кадр фона: set(x, y, Rgbf) для каждой точки области (по умолчанию — всего
+// экрана). false — код незнаком, ничего не нарисовано.
+template <class Set> bool render(char style, char color, uint32_t nowMs, Set set, Area area = kFull) {
   Palette c;
   if (!paletteOf(color, c)) return false;
+  Area a = area;
+  if (a.x0 < 0) a.x0 = 0;
+  if (a.y0 < 0) a.y0 = 0;
+  if (a.x1 > kW) a.x1 = kW;
+  if (a.y1 > kH) a.y1 = kH;
+  if (a.x0 >= a.x1 || a.y0 >= a.y1) return true;
   const float p = (nowMs % kLoopMs) / (float)kLoopMs;
   switch (style) {
-  case 'w': waves(c, p, set); return true;
-  case 'f': flow(c, p, set); return true;
-  case 'l': lights(c, p, set); return true;
-  case 's': silk(c, p, set); return true;
-  case 'a': aurora(c, p, set); return true;
+  case 'w': waves(c, p, a, set); return true;
+  case 'f': flow(c, p, a, set); return true;
+  case 'l': lights(c, p, a, set); return true;
+  case 's': silk(c, p, a, set); return true;
+  case 'a': aurora(c, p, a, set); return true;
   default: return false;
   }
 }
