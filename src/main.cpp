@@ -276,7 +276,24 @@ void renderTask(void *) {
       else pk::applyTransition(canvas, fromCanvas, transitionType, progress);
     }
     canvas.present(display, gammaTable.lut);
-    vTaskDelayUntil(&wake, pdMS_TO_TICKS(kFrameMs));
+    // Самый долгий кадр за минуту — в журнал: кадр дольше 33 мс оставляет без
+    // времени основной цикл (MQTT), и брокер считает панель пропавшей.
+    static uint32_t worstMs = 0, worstSince = 0;
+    const uint32_t spent = millis() - now;
+    if (spent > worstMs) worstMs = spent;
+    if (millis() - worstSince >= 60000) {
+      HAL_LOG_INFO("RENDER", "longest frame %lu ms", (unsigned long)worstMs);
+      worstMs = 0;
+      worstSince = millis();
+    }
+    // Не успели в 33 мс — vTaskDelayUntil не ждёт; уступаем хотя бы тик, чтобы
+    // основной цикл (связь) не стоял.
+    if (spent >= kFrameMs) {
+      vTaskDelay(1);
+      wake = xTaskGetTickCount();
+    } else {
+      vTaskDelayUntil(&wake, pdMS_TO_TICKS(kFrameMs));
+    }
   }
 }
 
