@@ -5,7 +5,6 @@
 
 #include <LittleFS.h>
 #include <pipe_receiver.h>
-#include <utility>
 
 
 namespace assets {
@@ -18,7 +17,7 @@ constexpr uint32_t kReserveBytes = 64 * 1024;
 
 char s_names[kMaxFiles][32];
 int s_count = 0;
-char s_hash[9] = "811c9dc5";
+char s_list[200] = ""; // номера файлов через запятую — для портала
 File s_part;
 char s_target[48] = "";
 char s_path[48] = "";
@@ -27,6 +26,7 @@ bool s_mounted = false;
 
 void rescan() {
   s_count = 0;
+  s_list[0] = 0;
   File dir = LittleFS.open(kDir);
   if (!dir) return;
   for (File f = dir.openNextFile(); f && s_count < kMaxFiles; f = dir.openNextFile()) {
@@ -35,17 +35,17 @@ void rescan() {
     if (!f.isDirectory() && len > 4 && strcmp(name + len - 4, ".gif") == 0)
       strlcpy(s_names[s_count++], name, sizeof(s_names[0]));
   }
-  // Сумма списка — для портала: FNV-1a по именам по алфавиту через \n.
-  int order[kMaxFiles];
-  for (int i = 0; i < s_count; ++i) order[i] = i;
-  for (int i = 1; i < s_count; ++i)
-    for (int j = i; j > 0 && strcmp(s_names[order[j - 1]], s_names[order[j]]) > 0; --j) std::swap(order[j - 1], order[j]);
-  uint32_t hash = 0x811c9dc5;
+  // Список для портала: имена без «.gif» через запятую (номера файлов).
+  size_t n = 0;
+  s_list[0] = 0;
   for (int i = 0; i < s_count; ++i) {
-    if (i) hash = (hash ^ '\n') * 0x01000193;
-    for (const char *c = s_names[order[i]]; *c; ++c) hash = (hash ^ (uint8_t)*c) * 0x01000193;
+    const size_t len = strlen(s_names[i]) - 4;
+    if (n + len + 2 >= sizeof(s_list)) break;
+    if (n) s_list[n++] = ',';
+    memcpy(s_list + n, s_names[i], len);
+    n += len;
+    s_list[n] = 0;
   }
-  snprintf(s_hash, sizeof(s_hash), "%08lx", (unsigned long)hash);
 }
 
 // Имя файла от портала: только буквы, цифры, «-» и «_», расширение .gif.
@@ -127,13 +127,14 @@ void onDelete(JsonObjectConst args) {
 
 int count() { return s_count; }
 
-const char *hash() { return s_hash; }
+const char *list() { return s_list; }
 
-const char *pathOf(const char *name) {
-  if (!name || !*name) return "";
+const char *pathOf(const char *id) {
+  if (!id || !*id) return "";
+  const size_t len = strlen(id);
   for (int i = 0; i < s_count; ++i) {
-    if (strcmp(s_names[i], name) != 0) continue;
-    snprintf(s_path, sizeof(s_path), "%s/%s", kDir, name);
+    if (strncmp(s_names[i], id, len) != 0 || strcmp(s_names[i] + len, ".gif") != 0) continue;
+    snprintf(s_path, sizeof(s_path), "%s/%s", kDir, s_names[i]);
     // Файл как раз перезаписывается — пока не трогаем.
     if (s_receiving && strcmp(s_target, s_path) == 0) return "";
     return s_path;

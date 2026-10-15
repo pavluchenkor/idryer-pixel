@@ -340,6 +340,29 @@ void setup() {
   xTaskCreatePinnedToCore(renderTask, "render", 8192, nullptr, 2, nullptr, 1);
 }
 
+// Сторож связи. На стенде видели: Wi-Fi подключён (сигнал хороший), а брокер
+// недоступен минутами и панель не видна даже по ping — помогала только
+// перезагрузка. Нет брокера 90 с при живом Wi-Fi — переподключить Wi-Fi;
+// не помогло за 5 минут — перезагрузка (показу это не вредит).
+void watchLink(uint32_t now) {
+  static uint32_t lostSince = 0, lastWifiKick = 0;
+  if (s_link.isOnline() || WiFi.status() != WL_CONNECTED || !s_link.isBound()) {
+    lostSince = 0;
+    return;
+  }
+  if (!lostSince) lostSince = now;
+  if (now - lostSince >= 5UL * 60 * 1000) {
+    HAL_LOG_WARN("LINK", "no broker for 5 min with Wi-Fi up: restart");
+    delay(200);
+    ESP.restart();
+  }
+  if (now - lostSince >= 90UL * 1000 && now - lastWifiKick >= 90UL * 1000) {
+    lastWifiKick = now;
+    HAL_LOG_WARN("LINK", "no broker for %lus with Wi-Fi up: reconnect Wi-Fi", (unsigned long)((now - lostSince) / 1000));
+    WiFi.reconnect();
+  }
+}
+
 void loop() {
 #ifdef PIXEL_FORGET_BINDING
   // Стендовая сборка: один раз стереть привязку к порталу, чтобы плату можно
@@ -357,4 +380,5 @@ void loop() {
   feed::loop(millis());
   assets::loop(millis());
   syncUnitMode();
+  watchLink(millis());
 }

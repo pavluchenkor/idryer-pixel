@@ -78,10 +78,10 @@ void loop(uint32_t now) {
   unlock();
 
   if (!need || (s_everRequested && now - s_lastRequestMs < retry)) return;
-  StaticJsonDocument<128> doc;
+  StaticJsonDocument<384> doc;
   doc["after"] = after;
   doc["points"] = kGraphPoints;
-  doc["gh"] = assets::hash();
+  doc["gl"] = assets::list();
   s_link->mqttClient()->publishProduct("display/request", doc);
   s_lastRequestMs = now;
   s_everRequested = true;
