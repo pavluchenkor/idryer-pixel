@@ -20,6 +20,7 @@ bool kindOf(char c, Kind &kind) {
   case 'Y': kind = Kind::Icon; return true;
   case 'W': kind = Kind::Wifi; return true;
   case 'A': kind = Kind::Anim; return true;
+  case 'X': kind = Kind::Text; return true;
   default: return false;
   }
 }
@@ -88,6 +89,7 @@ bool parse(const char *text, Screen &out) {
     cell.label = -1;
     cell.align = 1;
     cell.depth = 5;
+    cell.textAt = 255;
     for (int i = 0; i < 4; ++i)
       if (p[i] < '0' || p[i] > '9') return false;
     cell.x = p[0] - '0';
@@ -131,6 +133,18 @@ bool parse(const char *text, Screen &out) {
     // от более нового портала остаётся рабочим.
     while (*p && *p != ';') {
       const char key = *p++;
+      if (key == '\'' && cell.kind == Kind::Text) {
+        // Текст — до конца ячейки, в общий запас экрана.
+        size_t at = 0;
+        while (at < sizeof(out.text) && out.text[at]) at += strlen(out.text + at) + 1;
+        size_t n = 0;
+        for (; *p && *p != ';'; ++p)
+          if (at + n + 1 < sizeof(out.text) && n < 24) out.text[at + n++] = *p;
+        if (at + n >= sizeof(out.text)) return false;
+        out.text[at + n] = 0;
+        cell.textAt = (uint8_t)at;
+        break;
+      }
       if (key == '#') {
         if (!(cell.hasColor = colorOf(p, cell.color))) return false;
       } else if (key == 't' && *p == '#') {

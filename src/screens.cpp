@@ -464,7 +464,8 @@ void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, c
   pk::drawText(c, f.font, left, top + (height - m.height) / 2, text, color, 255, kTextShadow, f.scale);
 }
 
-void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed::Item &item, uint32_t now) {
+// text — тексты ячеек X этого экрана (layout::Screen::text).
+void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char *text, const feed::Item &item, uint32_t now) {
   // Значения берутся у участника, которому назначена ячейка; графики есть
   // только у первого.
   const feed::Member &it = item.member(cell.member);
@@ -582,6 +583,10 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const feed:
   case Kind::Anim:
     // Анимацию рисует проигрыватель до ячеек (main.cpp), здесь ничего.
     break;
+  case Kind::Text:
+    // Свои слова из конструктора: шрифт, выравнивание и цвета — как у значения.
+    if (cell.textAt < 64) sizedText(c, b, text + cell.textAt, hasFore ? fore : kWhite, cell);
+    break;
   case Kind::Icon: {
     // Иконка из набора контракта, в натуральную величину по центру ячейки. Цвет — ячейки, иначе белый.
     const idryer::PixelIcon *icon = idryer::pixelIconOf(cell.icon);
@@ -680,7 +685,7 @@ void draw(pk::Canvas &canvas, int page, const feed::Item &item, uint32_t nowMs) 
   if (item.screenCount > 0) {
     if (page < 0 || page >= item.screenCount) return;
     const layout::Screen &screen = item.screens[page];
-    for (int i = 0; i < screen.cellCount; ++i) drawCell(canvas, screen.cells[i], screen.rows, item, nowMs);
+    for (int i = 0; i < screen.cellCount; ++i) drawCell(canvas, screen.cells[i], screen.rows, screen.text, item, nowMs);
     return;
   }
   const View v = makeView(item, item.receivedMs, nowMs);

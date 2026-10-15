@@ -20,6 +20,8 @@
 //            прогресса · C график · W уровень Wi-Fi полосками ·
 //            (I и E — старая запись V r и V e) ·
 //            A анимация (за буквой — имя файла, см. выше) ·
+//            X текст (свои слова: свойства, затем ' и текст до конца ячейки,
+//            печатные ASCII без «;», до 24 символов) ·
 //            Y иконка (за буквой — двухбуквенный код из набора контракта,
 //            `_generated/pixel_icons.h`; незнакомый код не рисуется)
 //   поле     (у V и C) t воздух · T цель · h влажность · H нагреватель ·
@@ -56,7 +58,7 @@ namespace layout {
 constexpr int kMaxScreens = 5; // на один элемент ленты
 constexpr int kMaxCells = 12;
 
-enum class Kind : uint8_t { Name, Mode, Temp, Value, Progress, Chart, Icon, Wifi, Anim };
+enum class Kind : uint8_t { Name, Mode, Temp, Value, Progress, Chart, Icon, Wifi, Anim, Text };
 
 enum class Field : uint8_t {
   None, Temp, Target, Hum, HeaterTemp, Power, Fan, Vent, Signal, Remain, Elapsed,
@@ -74,6 +76,7 @@ struct Cell {
   uint8_t size;   // шрифт из утверждённого набора, 1…8; 0 — по ячейке
   int8_t label;   // подпись: 1 — показывать, 0 — скрыть, -1 — по ячейке
   uint8_t member; // участник своего экрана, с 0
+  uint8_t textAt; // текст (X): начало в Screen::text; 255 — нет
   uint8_t align;  // выравнивание текста: 0 — влево, 1 — по центру, 2 — вправо
   uint8_t depth;  // глубина маски яркости 0…9
   uint8_t back;   // фон: 0 — нет, 1 — плашка, 2 — заливка
@@ -88,6 +91,7 @@ struct Screen {
   uint8_t rows; // 2, 3 или 4
   char bg[32];  // анимация: имя файла в /gif; пусто — без анимации
   int8_t gifCell; // где она: -1 — фон всего экрана, иначе номер ячейки A
+  char text[64];  // тексты ячеек X подряд, каждый с нулём в конце
   uint8_t cellCount;
   Cell cells[kMaxCells];
 };

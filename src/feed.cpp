@@ -3,6 +3,7 @@
 
 #include "feed.h"
 #include "assets.h"
+#include <hal/hal_types.h>
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -176,7 +177,9 @@ void onScreens(JsonObjectConst args) {
       ++item->screensSeen;
       if (item->screenCount >= layout::kMaxScreens) continue;
       // Негодное описание пропускается; остальные экраны показываются.
-      if (layout::parse(text | "", item->screens[item->screenCount])) ++item->screenCount;
+      const char *line = text | "";
+      if (layout::parse(line, item->screens[item->screenCount])) ++item->screenCount;
+      else HAL_LOG_WARN("FEED", "bad screen skipped: %.60s", line);
     }
     item->screensReceived = item->screensSeen >= (args["t"] | 0);
   }
