@@ -376,16 +376,19 @@ void setup() {
 // не помогло за 5 минут — перезагрузка (показу это не вредит).
 void watchLink(uint32_t now) {
   static uint32_t lostSince = 0, lastWifiKick = 0;
-  if (s_link.isOnline() || WiFi.status() != WL_CONNECTED || !s_link.isBound()) {
+  // Счёт сбрасывает только связь с брокером: собственное переподключение Wi-Fi
+  // (и короткий обрыв Wi-Fi) его не обнуляет — иначе до перезагрузки не дойдёт.
+  if (s_link.isOnline() || !s_link.isBound()) {
     lostSince = 0;
     return;
   }
   if (!lostSince) lostSince = now;
   if (now - lostSince >= 5UL * 60 * 1000) {
-    HAL_LOG_WARN("LINK", "no broker for 5 min with Wi-Fi up: restart");
+    HAL_LOG_WARN("LINK", "no broker for 5 min: restart");
     delay(200);
     ESP.restart();
   }
+  if (WiFi.status() != WL_CONNECTED) return; // Wi-Fi поднимается сам; ждём, счёт идёт
   if (now - lostSince >= 90UL * 1000 && now - lastWifiKick >= 90UL * 1000) {
     lastWifiKick = now;
     HAL_LOG_WARN("LINK", "no broker for %lus with Wi-Fi up: reconnect Wi-Fi", (unsigned long)((now - lostSince) / 1000));
