@@ -28,6 +28,7 @@
 
 #include "assets.h"
 #include "feed.h"
+#include "qr_setup.h"
 #include "screens.h"
 #include "settings.h"
 
@@ -59,7 +60,7 @@ struct StateView {
 };
 
 constexpr StateView kStateViews[] = {
-    {"WI-FI SETUP", "OPEN THE IDRYER APP", {10, 132, 255}},
+    {"WI-FI SETUP", "SCAN THE CODE", {10, 132, 255}},
     {"CONNECTING", "WI-FI", {110, 110, 118}},
     {"NOT LINKED", "ADD DEVICE IN THE APP", {255, 159, 10}},
     {"CONNECTING", "PORTAL.IDRYER.ORG", {110, 110, 118}},
@@ -155,28 +156,45 @@ int signalLevel() {
   return rssi >= -55 ? 4 : rssi >= -67 ? 3 : rssi >= -78 ? 2 : 1;
 }
 
+// QR на страницу настройки: светлый квадрат 32×32 слева, модуль — один
+// светодиод, вокруг кода поле в 3–4 модуля. Фон — половина яркости белого:
+// на полной камера телефона ловит засветку.
+constexpr Rgb kQrLight = {128, 128, 128};
+
+void drawSetupQr() {
+  for (int y = 0; y < 32; y++)
+    for (int x = 0; x < 32; x++) canvas.put(x, y, kQrLight);
+  for (int y = 0; y < qr::kSize; y++)
+    for (int x = 0; x < qr::kSize; x++)
+      if (qr::kSetupRows[y] >> (qr::kSize - 1 - x) & 1) canvas.put(3 + x, 3 + y, {0, 0, 0});
+}
+
 // Экран состояния связи. Первая строка — название и сигнал, ниже плашка
-// состояния и подсказка, что делать.
+// состояния и подсказка, что делать. Ждём сеть из приложения — слева QR.
 void drawStatus(LinkState state, uint32_t now) {
   const StateView &view = kStateViews[(uint8_t)state];
+  const bool qrShown = state == LinkState::WifiSetup;
+  const int left = qrShown ? 34 : 0;
+  const int width = 128 - left;
+  if (qrShown) drawSetupQr();
 
-  textIn(&BusyRegular7, 2, 0, 90, 10, "iDryer Pixel", {190, 190, 190}, pk::Align::Left);
+  textIn(&BusyRegular7, left + 2, 0, 90 - left, 10, "iDryer Pixel", {190, 190, 190}, pk::Align::Left);
   pk::drawLevel(canvas, 116, 1, 4, signalLevel(), 2, 8, {48, 209, 88}, {58, 58, 60});
 
   pk::PlateStyle plate;
   plate.radius = 4;
   plate.fill = pk::Paint::fromBase(view.color);
   plate.bevel = 40;
-  pk::drawPlate(canvas, 0, 11, 128, 13, plate);
+  pk::drawPlate(canvas, left, 11, width, 13, plate);
   // Перелив — один раз при смене состояния.
   if (now - stateSinceMs < 1600) {
     pk::Shine shine;
     shine.dir = pk::Dir::Horizontal;
     shine.pauseMs = 60000;
-    pk::drawShine(canvas, 0, 11, 128, 13, 4, shine, now - stateSinceMs);
+    pk::drawShine(canvas, left, 11, width, 13, 4, shine, now - stateSinceMs);
   }
-  textIn(&BusyBold10, 0, 11, 128, 13, view.title, pk::kWhite);
-  textIn(&BusyRegular5, 0, 25, 128, 7, view.hint, {130, 130, 136});
+  textIn(&BusyBold10, left, 11, width, 13, view.title, pk::kWhite);
+  textIn(&BusyRegular5, left, 25, width, 7, view.hint, {130, 130, 136});
 }
 
 bool isLastPage(const feed::Item &item, int page) { return screens::nextPage(item, page) < 0; }
