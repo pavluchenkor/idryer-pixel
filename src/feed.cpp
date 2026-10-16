@@ -5,6 +5,7 @@
 #include "assets.h"
 #include <hal/hal_types.h>
 
+#include <esp_heap_caps.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include <mbedtls/base64.h>
@@ -32,6 +33,12 @@ bool s_ringEmpty = false;
 // получив «показывать нечего», переспрашивала бы без остановки.
 uint32_t s_lastRequestMs = 0;
 bool s_everRequested = false;
+// Запросов подряд без ответа портала: пауза между ними растёт (5, 10, 20, 40 с,
+// дальше раз в минуту) — при «замёрзшей» связи панель не забивает память.
+uint8_t s_unanswered = 0;
+// Запрос не уходит, если самый большой свободный блок кучи меньше этого:
+// память нужна сетевому стеку, иначе связь не восстанавливается.
+constexpr uint32_t kRequestMinBlock = 16 * 1024;
 
 Item &cur() { return s_items[s_current]; }
 Item &next() { return s_items[s_current ^ 1]; }
@@ -74,17 +81,25 @@ void loop(uint32_t now) {
   if (cur().valid && now - cur().receivedMs >= kStaleMs && !next().valid) cur().valid = false;
   const bool need = !next().valid && (!cur().valid || s_wantNext);
   if (cur().valid) strlcpy(after, cur().cursor, sizeof(after));
-  const uint32_t retry = s_ringEmpty ? kEmptyRetryMs : kRetryMs;
+  const uint32_t base = s_ringEmpty ? kEmptyRetryMs : kRetryMs;
+  const uint32_t retry = s_unanswered ? min<uint32_t>(base << min<uint8_t>(s_unanswered, 4), 60000) : base;
   unlock();
 
   if (!need || (s_everRequested && now - s_lastRequestMs < retry)) return;
+  s_lastRequestMs = now;
+  s_everRequested = true;
+  if (heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT) < kRequestMinBlock) {
+    HAL_LOG_WARN("FEED", "request skipped: low memory");
+    return;
+  }
   StaticJsonDocument<384> doc;
   doc["after"] = after;
   doc["points"] = kGraphPoints;
   doc["gl"] = assets::list();
-  s_link->mqttClient()->publishProduct("display/request", doc);
-  s_lastRequestMs = now;
-  s_everRequested = true;
+  // QoS 0: запрос повторяемый, подтверждение брокера не нужно — при плохой связи
+  // он не копится в памяти клиента MQTT в ожидании PUBACK.
+  s_link->mqttClient()->publishProduct("display/request", doc, 0);
+  if (s_unanswered < 255) ++s_unanswered;
 }
 
 namespace {
@@ -144,6 +159,7 @@ void onItem(JsonObjectConst args) {
     return;
   }
 
+  s_unanswered = 0; // портал ответил — прежний темп запросов
   s_ringEmpty = !*cursor || (args["n"] | 0) == 0;
   if (s_ringEmpty) {
     cur().valid = false;
