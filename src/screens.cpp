@@ -439,6 +439,13 @@ void drawIcon(pk::Canvas &c, const idryer::PixelIcon &icon, int left, int top, R
       }
 }
 
+// Иконка без текста — по центру рамки, увеличенная под неё: наибольшее из
+// 1…4, при котором помещается (8, 16, 24 или 32 пикселя).
+void iconIn(pk::Canvas &c, const idryer::PixelIcon &icon, const Box &b, Rgb color) {
+  const int k = max(1, min(4, min(b.w / icon.width, b.h / icon.height)));
+  drawIcon(c, icon, b.x + (b.w - icon.width * k) / 2, b.y + (b.h - icon.height * k) / 2, color, k, &b);
+}
+
 void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, const layout::Cell &cell,
                const char *label = nullptr) {
   // На плашке текст дышит: пиксель сверху и снизу. 7-пиксельные шрифты на
@@ -446,6 +453,11 @@ void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, c
   const Box box = cell.back == 1 ? Box{cellBox.x, cellBox.y + 1, cellBox.w, cellBox.h - 2} : cellBox;
   // Иконка слева от числа заменяет текстовую подпись: текст занимает остаток ширины.
   const idryer::PixelIcon *icon = cell.icon[0] ? idryer::pixelIconOf(cell.icon) : nullptr;
+  // Только иконка, без слов — во всю ячейку.
+  if (icon && !*text) {
+    iconIn(c, *icon, cellBox, color);
+    return;
+  }
   const Box b = icon ? Box{box.x + icon->width + 3, box.y, box.w - icon->width - 3, box.h} : box;
   const uint8_t wanted = cell.size ? cell.size : autoFont(box);
   const bool withLabel = !icon && label && *label && (cell.label < 0 ? (b.h >= 21 && wanted <= 7) : cell.label > 0) && b.h >= 15;
@@ -456,18 +468,23 @@ void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, c
   if (withLabel) textIn(c, &BusyTiny, b.x + 1, b.y, b.w - 2, 7, label, kGrey, align);
   const pk::TextBounds m = pk::measureText(f.font, text, f.scale);
   if (icon) {
+    // Иконка ростом с текст: увеличение 1…4 по высоте букв, пока группа
+    // помещается по ширине.
+    int k = max(1, min(4, m.height / (int)icon->height));
+    while (k > 1 && icon->width * k + 2 + m.width > box.w - 2) --k;
+    const int iw = icon->width * k, ih = icon->height * k;
     // Иконка и число — одно целое: выравниваются вместе. Близкие по высоте
     // (разница до 2 px) стоят на одной нижней линии, иначе ступенька в пиксель
     // бросается в глаза; к крупному числу иконка встаёт по его середине.
-    const int groupW = icon->width + 2 + m.width;
+    const int groupW = iw + 2 + m.width;
     const int groupLeft = cell.align == 0 ? box.x + 1 : cell.align == 2 ? box.x + box.w - 1 - groupW : box.x + (box.w - groupW) / 2;
-    const int groupH = max((int)icon->height, m.height);
+    const int groupH = max(ih, m.height);
     const int groupTop = box.y + (box.h - groupH) / 2;
-    const bool close = abs((int)icon->height - m.height) <= 2;
-    const int iconTop = close ? groupTop + groupH - icon->height : groupTop + (groupH - icon->height) / 2;
+    const bool close = abs(ih - m.height) <= 2;
+    const int iconTop = close ? groupTop + groupH - ih : groupTop + (groupH - ih) / 2;
     const int textTop = close ? groupTop + groupH - m.height : groupTop + (groupH - m.height) / 2;
-    drawIcon(c, *icon, groupLeft, iconTop, color);
-    pk::drawText(c, f.font, groupLeft + icon->width + 2, textTop, text, color, 255, kTextShadow, f.scale);
+    drawIcon(c, *icon, groupLeft, iconTop, color, k);
+    pk::drawText(c, f.font, groupLeft + iw + 2, textTop, text, color, 255, kTextShadow, f.scale);
     return;
   }
   const int left = cell.align == 0 ? b.x + 1 : cell.align == 2 ? b.x + b.w - 1 - m.width : b.x + (b.w - m.width) / 2;
@@ -613,13 +630,9 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char 
     if (cell.textAt < 64) sizedText(c, b, text + cell.textAt, hasFore ? fore : kWhite, cell);
     break;
   case Kind::Icon: {
-    // Иконка из набора контракта по центру ячейки, увеличенная под её размер:
-    // наибольшее из 1…4, при котором помещается (8, 16, 24 или 32 пикселя).
-    // Цвет — ячейки, иначе белый. То же правило у предпросмотра на портале.
+    // Старая запись: портал теперь шлёт иконку как текст без слов. Рисуется так же.
     const idryer::PixelIcon *icon = idryer::pixelIconOf(cell.icon);
-    if (!icon) break;
-    const int k = max(1, min(4, min(b.w / icon->width, b.h / icon->height)));
-    drawIcon(c, *icon, b.x + (b.w - icon->width * k) / 2, b.y + (b.h - icon->height * k) / 2, hasFore ? fore : kWhite, k, &b);
+    if (icon) iconIn(c, *icon, b, hasFore ? fore : kWhite);
     break;
   }
   case Kind::Chart: {
