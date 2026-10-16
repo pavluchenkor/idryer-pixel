@@ -98,6 +98,7 @@ void loop(uint32_t now) {
   doc["after"] = after;
   doc["points"] = kGraphPoints;
   doc["gl"] = assets::list();
+  doc["il"] = assets::iconList();
   // QoS 0: запрос повторяемый, подтверждение брокера не нужно — при плохой связи
   // он не копится в памяти клиента MQTT в ожидании PUBACK.
   s_link->mqttClient()->publishProduct("display/request", doc, 0);

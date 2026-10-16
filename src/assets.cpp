@@ -9,62 +9,83 @@
 
 namespace assets {
 namespace {
-constexpr char kDir[] = "/gif";
-constexpr char kPartPath[] = "/gif/.part";
+constexpr char kPartPath[] = "/.part";
 // Свободное место, которое остаётся после приёма файла: LittleFS нужны блоки
 // на служебные записи.
 constexpr uint32_t kReserveBytes = 64 * 1024;
+constexpr size_t kNameLen = 16;
 
-char s_names[kMaxFiles][32];
-int s_count = 0;
-char s_list[200] = ""; // номера файлов через запятую — для портала
+// Папка файлов одного вида: анимации (/gif, *.gif) или иконки (/ic, *.ic).
+// Имена файлов — номера от портала; список номеров уходит порталу в запросе ленты.
+struct Store {
+  const char *dir;
+  const char *ext;
+  int max;
+  char (*names)[kNameLen];
+  char *list;
+  size_t listSize;
+  int count;
+
+  bool owns(const char *name) const {
+    const size_t len = strlen(name), el = strlen(ext);
+    return len > el && strcmp(name + len - el, ext) == 0;
+  }
+
+  void rescan() {
+    count = 0;
+    list[0] = 0;
+    File d = LittleFS.open(dir);
+    if (!d) return;
+    for (File f = d.openNextFile(); f && count < max; f = d.openNextFile()) {
+      const char *name = f.name();
+      if (!f.isDirectory() && owns(name) && strlen(name) < kNameLen) strlcpy(names[count++], name, kNameLen);
+    }
+    // Список для портала: имена без расширения через запятую.
+    size_t n = 0;
+    for (int i = 0; i < count; ++i) {
+      const size_t len = strlen(names[i]) - strlen(ext);
+      if (n + len + 2 >= listSize) break;
+      if (n) list[n++] = ',';
+      memcpy(list + n, names[i], len);
+      n += len;
+      list[n] = 0;
+    }
+  }
+};
+
+char s_gifNames[kMaxFiles][kNameLen];
+char s_gifList[200] = "";
+char s_iconNames[kMaxIcons][kNameLen];
+char s_iconList[400] = "";
+Store s_gifs{"/gif", ".gif", kMaxFiles, s_gifNames, s_gifList, sizeof(s_gifList), 0};
+Store s_icons{"/ic", ".ic", kMaxIcons, s_iconNames, s_iconList, sizeof(s_iconList), 0};
+
 File s_part;
+Store *s_into = nullptr; // куда идёт принимаемый файл
 char s_target[48] = "";
 char s_path[48] = "";
 volatile bool s_receiving = false;
 bool s_mounted = false;
 
-void rescan() {
-  s_count = 0;
-  s_list[0] = 0;
-  File dir = LittleFS.open(kDir);
-  if (!dir) return;
-  for (File f = dir.openNextFile(); f && s_count < kMaxFiles; f = dir.openNextFile()) {
-    const char *name = f.name();
-    const size_t len = strlen(name);
-    if (!f.isDirectory() && len > 4 && strcmp(name + len - 4, ".gif") == 0)
-      strlcpy(s_names[s_count++], name, sizeof(s_names[0]));
-  }
-  // Список для портала: имена без «.gif» через запятую (номера файлов).
-  size_t n = 0;
-  s_list[0] = 0;
-  for (int i = 0; i < s_count; ++i) {
-    const size_t len = strlen(s_names[i]) - 4;
-    if (n + len + 2 >= sizeof(s_list)) break;
-    if (n) s_list[n++] = ',';
-    memcpy(s_list + n, s_names[i], len);
-    n += len;
-    s_list[n] = 0;
-  }
-}
-
-// Имя файла от портала: только буквы, цифры, «-» и «_», расширение .gif.
-bool safeName(const char *name) {
-  const size_t len = strlen(name);
-  if (len < 5 || len >= sizeof(s_names[0]) || strcmp(name + len - 4, ".gif") != 0) return false;
-  for (size_t i = 0; i < len - 4; ++i)
+// Имя файла от портала: только буквы, цифры, «-» и «_», расширение своего вида.
+bool safeName(const Store &store, const char *name) {
+  const size_t len = strlen(name), el = strlen(store.ext);
+  if (len <= el || len >= kNameLen || !store.owns(name)) return false;
+  for (size_t i = 0; i < len - el; ++i)
     if (!isalnum((unsigned char)name[i]) && name[i] != '-' && name[i] != '_') return false;
   return true;
 }
 
-bool sinkBegin(const char *name, uint32_t size, void *) {
-  if (!s_mounted || !safeName(name)) return false;
+bool sinkBegin(const char *name, uint32_t size, void *ctx) {
+  Store &store = *static_cast<Store *>(ctx);
+  if (!s_mounted || !safeName(store, name)) return false;
   if (LittleFS.totalBytes() - LittleFS.usedBytes() < size + kReserveBytes) return false;
-  snprintf(s_target, sizeof(s_target), "%s/%s", kDir, name);
-  // Файл с таким именем заменяется; если анимаций уже предел — отказ.
-  if (!LittleFS.exists(s_target) && s_count >= kMaxFiles) return false;
+  snprintf(s_target, sizeof(s_target), "%s/%s", store.dir, name);
+  // Файл с таким именем заменяется; если файлов уже предел — отказ.
+  if (!LittleFS.exists(s_target) && store.count >= store.max) return false;
   LittleFS.remove(kPartPath);
   s_part = LittleFS.open(kPartPath, "w");
+  s_into = &store;
   s_receiving = (bool)s_part;
   return s_receiving;
 }
@@ -82,8 +103,36 @@ void sinkEnd(bool ok, void *) {
     ok = LittleFS.rename(kPartPath, s_target);
   }
   if (!ok) LittleFS.remove(kPartPath);
-  rescan();
+  if (s_into) s_into->rescan();
   s_receiving = false;
+}
+
+void removeIn(Store &store, const char *name) {
+  char path[48];
+  if (*name) {
+    if (!safeName(store, name)) return;
+    snprintf(path, sizeof(path), "%s/%s", store.dir, name);
+    LittleFS.remove(path);
+  } else {
+    for (int i = 0; i < store.count; ++i) {
+      snprintf(path, sizeof(path), "%s/%s", store.dir, store.names[i]);
+      LittleFS.remove(path);
+    }
+  }
+  store.rescan();
+}
+
+const char *pathIn(const Store &store, const char *id) {
+  if (!id || !*id) return "";
+  const size_t len = strlen(id);
+  for (int i = 0; i < store.count; ++i) {
+    if (strncmp(store.names[i], id, len) != 0 || strcmp(store.names[i] + len, store.ext) != 0) continue;
+    snprintf(s_path, sizeof(s_path), "%s/%s", store.dir, store.names[i]);
+    // Файл как раз перезаписывается — пока не трогаем.
+    if (s_receiving && strcmp(s_target, s_path) == 0) return "";
+    return s_path;
+  }
+  return "";
 }
 } // namespace
 
@@ -91,9 +140,13 @@ void begin(iDryer::Link &link) {
   // Раздел в таблице называется littlefs; без имени LittleFS ищет «spiffs».
   s_mounted = LittleFS.begin(true, "/littlefs", 4, "littlefs");
   if (s_mounted) {
-    LittleFS.mkdir(kDir);
-    LittleFS.remove(kPartPath); // недописанный файл от прерванной передачи
-    rescan();
+    LittleFS.mkdir(s_gifs.dir);
+    LittleFS.mkdir(s_icons.dir);
+    // Недописанный файл от прерванной передачи (и прежнее место временного файла).
+    LittleFS.remove(kPartPath);
+    LittleFS.remove("/gif/.part");
+    s_gifs.rescan();
+    s_icons.rescan();
     // Экраны из конструктора раньше хранились файлом; теперь приходят с лентой.
     LittleFS.remove("/layout.json");
   } else {
@@ -102,7 +155,8 @@ void begin(iDryer::Link &link) {
 
   idryer::PipeReceiver &pipe = idryer::PipeReceiver::instance();
   pipe.begin(&link);
-  pipe.addSink("gif", {sinkBegin, sinkWrite, sinkEnd, nullptr});
+  pipe.addSink("gif", {sinkBegin, sinkWrite, sinkEnd, &s_gifs});
+  pipe.addSink("icon", {sinkBegin, sinkWrite, sinkEnd, &s_icons});
 }
 
 void loop(uint32_t now) { idryer::PipeReceiver::instance().loop(now); }
@@ -110,36 +164,19 @@ void loop(uint32_t now) { idryer::PipeReceiver::instance().loop(now); }
 void onDelete(JsonObjectConst args) {
   if (!s_mounted) return;
   const char *name = args["name"] | "";
-  if (*name) {
-    if (!safeName(name)) return;
-    char path[48];
-    snprintf(path, sizeof(path), "%s/%s", kDir, name);
-    LittleFS.remove(path);
-  } else {
-    for (int i = 0; i < s_count; ++i) {
-      char path[48];
-      snprintf(path, sizeof(path), "%s/%s", kDir, s_names[i]);
-      LittleFS.remove(path);
-    }
-  }
-  rescan();
+  // Без имени — все файлы обоих видов; с именем — по расширению.
+  if (!*name || s_gifs.owns(name)) removeIn(s_gifs, name);
+  if (!*name || s_icons.owns(name)) removeIn(s_icons, name);
 }
 
-int count() { return s_count; }
+int count() { return s_gifs.count; }
 
-const char *list() { return s_list; }
+const char *list() { return s_gifs.list; }
 
-const char *pathOf(const char *id) {
-  if (!id || !*id) return "";
-  const size_t len = strlen(id);
-  for (int i = 0; i < s_count; ++i) {
-    if (strncmp(s_names[i], id, len) != 0 || strcmp(s_names[i] + len, ".gif") != 0) continue;
-    snprintf(s_path, sizeof(s_path), "%s/%s", kDir, s_names[i]);
-    // Файл как раз перезаписывается — пока не трогаем.
-    if (s_receiving && strcmp(s_target, s_path) == 0) return "";
-    return s_path;
-  }
-  return "";
-}
+const char *pathOf(const char *id) { return pathIn(s_gifs, id); }
+
+const char *iconList() { return s_icons.list; }
+
+const char *iconPath(const char *id) { return pathIn(s_icons, id); }
 
 } // namespace assets

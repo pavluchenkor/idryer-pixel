@@ -3,6 +3,7 @@
 
 #include "screens.h"
 #include "backdrop.h"
+#include "icons.h"
 
 #include <BusyBold10.h>
 #include <BusyBold7.h>
@@ -439,11 +440,80 @@ void drawIcon(pk::Canvas &c, const idryer::PixelIcon &icon, int left, int top, R
       }
 }
 
-// Иконка без текста — по центру рамки, увеличенная под неё: наибольшее из
-// 1…4, при котором помещается (8, 16, 24 или 32 пикселя).
-void iconIn(pk::Canvas &c, const idryer::PixelIcon &icon, const Box &b, Rgb color) {
-  const int k = max(1, min(4, min(b.w / icon.width, b.h / icon.height)));
-  drawIcon(c, icon, b.x + (b.w - icon.width * k) / 2, b.y + (b.h - icon.height * k) / 2, color, k, &b);
+// Иконка ячейки, готовая к рисованию: встроенная (yXX) или из файла (jNNN).
+struct CellIcon {
+  const uint8_t *bits = nullptr; // строки по stride байт, старший бит — левая точка
+  int w = 0, h = 0, stride = 0, scale = 1;
+  bool hasColor = false;
+  Rgb color{};
+  uint8_t own[32]; // встроенная иконка, переведённая в байты
+  int width() const { return w * scale; }
+  int height() const { return h * scale; }
+};
+
+// Иконка ячейки не больше limit точек по высоте и ширине. Встроенная
+// увеличивается в 1…4 раза; из файла берётся наибольший размер набора, что
+// помещается, а если не помещается ни один — наименьший. false — иконки нет
+// (или файл ещё не доставлен).
+bool pickIcon(const layout::Cell &cell, int limit, CellIcon &out) {
+  if (cell.iconFile[0]) {
+    const icons::Set *set = icons::get(cell.iconFile);
+    if (!set) return false;
+    const icons::Bitmap *best = &set->sizes[0];
+    for (int i = 1; i < set->count; ++i)
+      if (set->sizes[i].size <= limit) best = &set->sizes[i];
+    out.bits = best->bits;
+    out.w = out.h = best->size;
+    out.stride = best->stride;
+    out.scale = 1;
+    out.hasColor = set->hasColor;
+    out.color = {set->r, set->g, set->b};
+    return true;
+  }
+  const idryer::PixelIcon *icon = cell.icon[0] ? idryer::pixelIconOf(cell.icon) : nullptr;
+  if (!icon) return false;
+  for (int y = 0; y < icon->height && y < 16; ++y) {
+    out.own[y * 2] = icon->rows[y] >> 8;
+    out.own[y * 2 + 1] = icon->rows[y] & 0xff;
+  }
+  out.bits = out.own;
+  out.w = icon->width;
+  out.h = icon->height;
+  out.stride = 2;
+  out.scale = max(1, min(4, limit / max(out.w, out.h)));
+  out.hasColor = false;
+  return true;
+}
+
+// clip — рамка, за которую не выходит тень (нет — без рамки).
+void drawCellIcon(pk::Canvas &c, const CellIcon &icon, int left, int top, Rgb color, const Box *clip = nullptr) {
+  const int k = icon.scale;
+  for (int pass = 0; pass < 2; ++pass)
+    for (int iy = 0; iy < icon.h; ++iy)
+      for (int ix = 0; ix < icon.w; ++ix) {
+        if (!(icon.bits[iy * icon.stride + (ix >> 3)] & (0x80 >> (ix & 7)))) continue;
+        for (int sy = 0; sy < k; ++sy)
+          for (int sx = 0; sx < k; ++sx) {
+            const int x = left + ix * k + sx, y = top + iy * k + sy;
+            if (pass == 1) {
+              c.blend(x, y, color, 255);
+            } else if (!clip || (x + 1 < clip->x + clip->w && y + 1 < clip->y + clip->h)) {
+              c.shade(x + 1, y + 1, kTextShadow);
+            }
+          }
+      }
+}
+
+// Цвет иконки: свой цвет текста ячейки, иначе свой цвет иконки (логотип), иначе как текст.
+Rgb iconColor(const CellIcon &icon, const layout::Cell &cell, Rgb color) {
+  return icon.hasColor && !cell.hasTextColor ? icon.color : color;
+}
+
+// Иконка без текста — по центру рамки, наибольшая, что помещается.
+void iconIn(pk::Canvas &c, const layout::Cell &cell, const Box &b, Rgb color) {
+  CellIcon icon;
+  if (!pickIcon(cell, min(b.w, b.h), icon)) return;
+  drawCellIcon(c, icon, b.x + (b.w - icon.width()) / 2, b.y + (b.h - icon.height()) / 2, iconColor(icon, cell, color), &b);
 }
 
 void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, const layout::Cell &cell,
@@ -451,28 +521,34 @@ void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, c
   // На плашке текст дышит: пиксель сверху и снизу. 7-пиксельные шрифты на
   // 8-пиксельной плашке не помещаются — берётся следующий меньший.
   const Box box = cell.back == 1 ? Box{cellBox.x, cellBox.y + 1, cellBox.w, cellBox.h - 2} : cellBox;
-  // Иконка слева от числа заменяет текстовую подпись: текст занимает остаток ширины.
-  const idryer::PixelIcon *icon = cell.icon[0] ? idryer::pixelIconOf(cell.icon) : nullptr;
+  // Иконка слева от числа заменяет текстовую подпись: текст занимает остаток
+  // ширины (место — по наименьшему размеру иконки).
+  CellIcon icon;
+  const bool hasIcon = pickIcon(cell, 0, icon);
   // Только иконка, без слов — во всю ячейку.
-  if (icon && !*text) {
-    iconIn(c, *icon, cellBox, color);
+  if (hasIcon && !*text) {
+    iconIn(c, cell, cellBox, color);
     return;
   }
-  const Box b = icon ? Box{box.x + icon->width + 3, box.y, box.w - icon->width - 3, box.h} : box;
+  const Box b = hasIcon ? Box{box.x + icon.width() + 3, box.y, box.w - icon.width() - 3, box.h} : box;
   const uint8_t wanted = cell.size ? cell.size : autoFont(box);
-  const bool withLabel = !icon && label && *label && (cell.label < 0 ? (b.h >= 21 && wanted <= 7) : cell.label > 0) && b.h >= 15;
+  const bool withLabel = !hasIcon && label && *label && (cell.label < 0 ? (b.h >= 21 && wanted <= 7) : cell.label > 0) && b.h >= 15;
   const int top = withLabel ? b.y + 8 : b.y;
   const int height = withLabel ? b.h - 8 : b.h;
   const FontStep f = kFonts[fitFont(wanted, b, height, text)];
   const pk::Align align = cell.align == 0 ? pk::Align::Left : cell.align == 2 ? pk::Align::Right : pk::Align::Center;
   if (withLabel) textIn(c, &BusyTiny, b.x + 1, b.y, b.w - 2, 7, label, kGrey, align);
   const pk::TextBounds m = pk::measureText(f.font, text, f.scale);
-  if (icon) {
-    // Иконка ростом с текст: увеличение 1…4 по высоте букв, пока группа
-    // помещается по ширине.
-    int k = max(1, min(4, m.height / (int)icon->height));
-    while (k > 1 && icon->width * k + 2 + m.width > box.w - 2) --k;
-    const int iw = icon->width * k, ih = icon->height * k;
+  if (hasIcon) {
+    // Иконка ростом с текст: наибольшая не выше букв, пока группа помещается
+    // по ширине.
+    pickIcon(cell, m.height, icon);
+    while (icon.width() + 2 + m.width > box.w - 2) {
+      CellIcon smaller;
+      if (!pickIcon(cell, icon.height() - 1, smaller) || smaller.height() >= icon.height()) break;
+      pickIcon(cell, icon.height() - 1, icon); // не копией: у встроенной точки — в самой структуре
+    }
+    const int iw = icon.width(), ih = icon.height();
     // Иконка и число — одно целое: выравниваются вместе. Близкие по высоте
     // (разница до 2 px) стоят на одной нижней линии, иначе ступенька в пиксель
     // бросается в глаза; к крупному числу иконка встаёт по его середине.
@@ -483,7 +559,7 @@ void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, c
     const bool close = abs(ih - m.height) <= 2;
     const int iconTop = close ? groupTop + groupH - ih : groupTop + (groupH - ih) / 2;
     const int textTop = close ? groupTop + groupH - m.height : groupTop + (groupH - m.height) / 2;
-    drawIcon(c, *icon, groupLeft, iconTop, color, k);
+    drawCellIcon(c, icon, groupLeft, iconTop, iconColor(icon, cell, color));
     pk::drawText(c, f.font, groupLeft + iw + 2, textTop, text, color, 255, kTextShadow, f.scale);
     return;
   }
@@ -631,8 +707,7 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char 
     break;
   case Kind::Icon: {
     // Старая запись: портал теперь шлёт иконку как текст без слов. Рисуется так же.
-    const idryer::PixelIcon *icon = idryer::pixelIconOf(cell.icon);
-    if (icon) iconIn(c, *icon, b, hasFore ? fore : kWhite);
+    iconIn(c, cell, b, hasFore ? fore : kWhite);
     break;
   }
   case Kind::Chart: {

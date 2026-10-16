@@ -167,6 +167,14 @@ bool parse(const char *text, Screen &out) {
         cell.backdrop[0] = p[0];
         cell.backdrop[1] = p[1];
         p += 2;
+      } else if (key == 'j') {
+        size_t n = 0;
+        for (; (isdigit((unsigned char)*p) || (*p >= 'a' && *p <= 'z')); ++p) {
+          if (n + 1 >= sizeof(cell.iconFile)) return false;
+          cell.iconFile[n++] = *p;
+        }
+        if (!n) return false;
+        cell.iconFile[n] = 0;
       } else if (key == 'y') {
         for (int i = 0; i < 2; ++i, ++p) {
           if (*p < 'a' || *p > 'z') return false;
