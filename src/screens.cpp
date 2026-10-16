@@ -419,14 +419,23 @@ uint8_t fitFont(uint8_t wanted, const Box &b, int height, const char *text) {
 // Текст элемента. Подпись занимает верхнюю строку. То же правило у
 // предпросмотра на портале (frontend-v2/src/components/device/pixel/render.ts).
 // Иконка из набора контракта в натуральную величину.
-void drawIcon(pk::Canvas &c, const idryer::PixelIcon &icon, int left, int top, Rgb color) {
+// scale — увеличение 1…4; clip — рамка, за которую не выходит тень (нет — без рамки).
+void drawIcon(pk::Canvas &c, const idryer::PixelIcon &icon, int left, int top, Rgb color, int scale = 1,
+              const layout::Box *clip = nullptr) {
   // Сначала тень, как у текста: тёмная подложка со сдвигом на пиксель.
   for (int pass = 0; pass < 2; ++pass)
     for (int iy = 0; iy < icon.height; ++iy)
       for (int ix = 0; ix < icon.width; ++ix) {
         if (!(icon.rows[iy] & (0x8000 >> ix))) continue;
-        if (pass == 0) c.shade(left + ix + 1, top + iy + 1, kTextShadow);
-        else c.blend(left + ix, top + iy, color, 255);
+        for (int sy = 0; sy < scale; ++sy)
+          for (int sx = 0; sx < scale; ++sx) {
+            const int x = left + ix * scale + sx, y = top + iy * scale + sy;
+            if (pass == 1) {
+              c.blend(x, y, color, 255);
+            } else if (!clip || (x + 1 < clip->x + clip->w && y + 1 < clip->y + clip->h)) {
+              c.shade(x + 1, y + 1, kTextShadow);
+            }
+          }
       }
 }
 
@@ -604,10 +613,13 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char 
     if (cell.textAt < 64) sizedText(c, b, text + cell.textAt, hasFore ? fore : kWhite, cell);
     break;
   case Kind::Icon: {
-    // Иконка из набора контракта, в натуральную величину по центру ячейки. Цвет — ячейки, иначе белый.
+    // Иконка из набора контракта по центру ячейки, увеличенная под её размер:
+    // наибольшее из 1…4, при котором помещается (8, 16, 24 или 32 пикселя).
+    // Цвет — ячейки, иначе белый. То же правило у предпросмотра на портале.
     const idryer::PixelIcon *icon = idryer::pixelIconOf(cell.icon);
     if (!icon) break;
-    drawIcon(c, *icon, b.x + (b.w - icon->width) / 2, b.y + (b.h - icon->height) / 2, hasFore ? fore : kWhite);
+    const int k = max(1, min(4, min(b.w / icon->width, b.h / icon->height)));
+    drawIcon(c, *icon, b.x + (b.w - icon->width * k) / 2, b.y + (b.h - icon->height * k) / 2, hasFore ? fore : kWhite, k, &b);
     break;
   }
   case Kind::Chart: {
