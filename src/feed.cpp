@@ -36,9 +36,11 @@ bool s_everRequested = false;
 // Запросов подряд без ответа портала: пауза между ними растёт (5, 10, 20, 40 с,
 // дальше раз в минуту) — при «замёрзшей» связи панель не забивает память.
 uint8_t s_unanswered = 0;
-// Запрос не уходит, если самый большой свободный блок кучи меньше этого:
-// память нужна сетевому стеку, иначе связь не восстанавливается.
-constexpr uint32_t kRequestMinBlock = 16 * 1024;
+// Запрос не уходит, если свободной кучи меньше этого: память нужна сетевому
+// стеку (ему хватает мелких буферов), иначе связь не восстанавливается. Смотрим
+// на всю свободную кучу, а не на самый большой блок: пока играет анимация,
+// блок бывает мал, а запросы нужны — иначе лента застынет.
+constexpr uint32_t kRequestMinFree = 12 * 1024;
 
 Item &cur() { return s_items[s_current]; }
 Item &next() { return s_items[s_current ^ 1]; }
@@ -88,7 +90,7 @@ void loop(uint32_t now) {
   if (!need || (s_everRequested && now - s_lastRequestMs < retry)) return;
   s_lastRequestMs = now;
   s_everRequested = true;
-  if (heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT) < kRequestMinBlock) {
+  if (heap_caps_get_free_size(MALLOC_CAP_DEFAULT) < kRequestMinFree) {
     HAL_LOG_WARN("FEED", "request skipped: low memory");
     return;
   }
