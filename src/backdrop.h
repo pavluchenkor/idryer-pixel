@@ -121,8 +121,9 @@ template <class Set> void waves(const Palette &c, float p, const Area &a, Set se
   }
 }
 
-template <class Set> void flow(const Palette &c, float p, const Area &a, Set set) {
-  // Расстояние от центра для кольцевой волны — одно на все кадры.
+// Расстояние от центра для кольцевой волны — одно на все кадры и на все
+// варианты flow(): static внутри шаблона дал бы по копии (8 КБ) на каждый.
+inline const uint16_t (&flowRing())[kH][kW] {
   static uint16_t ring[kH][kW]; // hypot/70 в 1/4096 оборота
   static bool ready = false;
   if (!ready) {
@@ -130,6 +131,11 @@ template <class Set> void flow(const Palette &c, float p, const Area &a, Set set
       for (int x = 0; x < kW; ++x) ring[y][x] = (uint16_t)(hypotf(x - 64.0f, (y - 16) * 2.5f) / 70 * 4096);
     ready = true;
   }
+  return ring;
+}
+
+template <class Set> void flow(const Palette &c, float p, const Area &a, Set set) {
+  const auto &ring = flowRing();
   float sx[kW], sy[kH], sxy[kW + kH];
   for (int x = a.x0; x < a.x1; ++x) sx[x] = turnSin(x * (1 / 64.0f) + p);
   for (int y = a.y0; y < a.y1; ++y) sy[y] = turnSin(y * (1 / 24.0f) - p);
