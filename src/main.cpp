@@ -15,6 +15,7 @@
 #include <iDryer.h>
 #include <platform/arduino/EspTouchProvisioner.h>
 #include <hal/hal_types.h>
+#include <hal/brownout_hal.h>
 
 #include <pixel_board.h>
 #include <pixelkit.h>
@@ -360,6 +361,21 @@ void onInvoke(JsonObjectConst data) {
 
 void setup() {
   Serial.begin(115200);
+
+  // Порог детектора просадки питания — 2,84 В. Значение сборки по умолчанию
+  // (2,44 В) ниже рабочего диапазона чипа: при питании панели от USB радио
+  // переставало передавать, а детектор молчал, и это выглядело как потеря
+  // связи. С 2,84 В такая просадка перезагружает плату с причиной BROWNOUT
+  // (замер 2026-10-20, белая панель 5–30 %). Задаётся здесь, а не в
+  // custom_sdkconfig: библиотеки ESP-IDF в общем core_dir пересобирать не нужно.
+  // Сброс делает обработчик прерывания ESP-IDF, как и при штатном пороге.
+  brownout_hal_config_t bod = {};
+  bod.threshold        = 4;     // ESP32-S3: 4 — 2,84 В (Kconfig.power ESP-IDF)
+  bod.enabled          = true;
+  bod.reset_enabled    = false;
+  bod.flash_power_down = true;
+  bod.rf_power_down    = true;
+  brownout_hal_config(&bod);
 
   // До любых обращений к NVS: иначе Arduino пишет настройки Wi-Fi в NVS
   // во время привязки и конфликтует с открытым хранилищем меню.
