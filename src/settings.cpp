@@ -144,6 +144,13 @@ void setDisplayOn(bool on) {
   publishDelta(MENU_DISPLAY_ON);
 }
 
+void setBrightness(uint8_t pct) {
+  if (pct > 100) pct = 100;
+  menu_apply_by_bind("brightness", (float)pct);
+  ++s_revision;
+  publishDelta(MENU_BRIGHTNESS);
+}
+
 bool handleInvoke(const char *action) {
   if (strcmp(action, "device.getConfig") != 0) return false;
   s_publishPending = true;

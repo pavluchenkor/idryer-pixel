@@ -28,7 +28,7 @@ const MenuItem g_menu[MENU__COUNT] = {
   [3] = {
     MENU_BRIGHTNESS, { "ЯРКОСТЬ", "BRIGHTNESS" }, { "%", "%" },
     MN_VALUE, 1, -1, 0,
-    { { NULL }, { VT_U8, (void*)&menu.brightness, 0, 100, 5, nullptr, false } },
+    { { NULL }, { VT_U8, (void*)&menu.brightness, 0, 100, 1, nullptr, false } },
     -1, 0
   },
   [4] = {

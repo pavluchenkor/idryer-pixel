@@ -29,6 +29,10 @@ void loop();
 // получает изменение. Используется действиями карточки.
 void setDisplayOn(bool on);
 
+// Яркость по шкале 0…100 %: так же сохраняется в меню, портал получает
+// изменение. Используется настройкой яркости на карточке.
+void setBrightness(uint8_t pct);
+
 // Обработка invoke device.getConfig. Возвращает true, если действие принято.
 bool handleInvoke(const char *action);
 

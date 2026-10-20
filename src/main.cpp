@@ -16,6 +16,10 @@
 #include <platform/arduino/EspTouchProvisioner.h>
 #include <hal/hal_types.h>
 #include <hal/brownout_hal.h>
+#include <menu_cache.h>
+#include <menu_ids.h>
+#include <menu_meta.h>
+#include <card/card_menu_bridge.h>
 
 #include <pixel_board.h>
 #include <pixelkit.h>
@@ -332,13 +336,24 @@ void renderTask(void *) {
 // берёт из режима юнита: панель включена — LIGHT_ANIMATION, выключена — IDLE.
 void cardDisplayOn(uint8_t, JsonObjectConst) { settings::setDisplayOn(true); }
 void cardDisplayOff(uint8_t, JsonObjectConst) { settings::setDisplayOn(false); }
+// Ядро уже зажало значение в пределы пункта меню.
+void cardBrightness(uint8_t, JsonObjectConst args) {
+  settings::setBrightness((uint8_t)(args["brightness"] | 0.0f));
+}
 
 void declareCard() {
   auto &card = s_link.card();
+  // Параметры из меню: пределы, шаг и текущее значение — у пункта меню.
+  idryer::card_menu::attach(card);
   card.action("display_on", "LIGHT_ANIMATION", cardDisplayOn)
       .name("ru", "Включить").name("en", "Turn on");
   card.action("display_off", "IDLE", cardDisplayOff)
       .name("ru", "Выключить").name("en", "Turn off");
+  // Яркость меняется на ходу, в том числе у включённой панели.
+  card.action("brightness", nullptr, cardBrightness)
+      .name("ru", "Яркость").name("en", "Brightness")
+      .live()
+      .param("brightness", "brightness", MENU_BRIGHTNESS);
 }
 
 // Режим юнита следует за настройкой индикации, откуда бы её ни изменили:

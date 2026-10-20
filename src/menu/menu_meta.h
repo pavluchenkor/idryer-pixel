@@ -70,7 +70,7 @@ static const MenuMeta g_menu_meta[MENU_META_COUNT] = {
     // [3] brightness
     { 3, { "ЯРКОСТЬ", "BRIGHTNESS" }, { "%", "%" },
       META_VALUE, 1, -1, 0,
-      META_VT_U8, 0.0f, 100.0f, 5.0f, META_SCOPE_GLOBAL,
+      META_VT_U8, 0.0f, 100.0f, 1.0f, META_SCOPE_GLOBAL,
       nullptr, nullptr },
     // [4] psu_w
     { 4, { "МОЩНОСТЬ БП", "PSU POWER" }, { "Вт", "W" },
