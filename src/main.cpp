@@ -369,12 +369,15 @@ void setup() {
   // (замер 2026-10-20, белая панель 5–30 %). Задаётся здесь, а не в
   // custom_sdkconfig: библиотеки ESP-IDF в общем core_dir пересобирать не нужно.
   // Сброс делает обработчик прерывания ESP-IDF, как и при штатном пороге.
+  // Радио при просадке не выключаем: короткий провал ниже порога отключал бы
+  // передачу без перезагрузки — панель оставалась бы без связи. Пусть лучше
+  // перезагрузится по BROWNOUT.
   brownout_hal_config_t bod = {};
   bod.threshold        = 4;     // ESP32-S3: 4 — 2,84 В (Kconfig.power ESP-IDF)
   bod.enabled          = true;
   bod.reset_enabled    = false;
   bod.flash_power_down = true;
-  bod.rf_power_down    = true;
+  bod.rf_power_down    = false;
   brownout_hal_config(&bod);
 
   // До любых обращений к NVS: иначе Arduino пишет настройки Wi-Fi в NVS
