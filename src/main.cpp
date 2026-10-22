@@ -33,6 +33,7 @@
 
 #include "assets.h"
 #include "feed.h"
+#include "printer_probe.h"
 #include "qr_setup.h"
 #include "screens.h"
 #include "settings.h"
@@ -420,6 +421,9 @@ void setup() {
 
   stateSinceMs = millis();
   xTaskCreatePinnedToCore(renderTask, "render", 8192, nullptr, 2, nullptr, 1);
+#ifdef PIXEL_PRINTER_PROBE
+  printer_probe::begin();
+#endif
 }
 
 // Сторож связи. На стенде видели: Wi-Fi подключён (сигнал хороший), а брокер
@@ -458,6 +462,18 @@ void loop() {
     forgotten = true;
     s_link.handleRevoke();
     Serial.println("[STAND] binding erased");
+  }
+#endif
+#ifdef PIXEL_MEM_PROBE
+  // Стендовая сборка: память раз в 5 с для замеров интеграций.
+  // Собирается только с -DPIXEL_MEM_PROBE=1.
+  static uint32_t memLogAt = 0;
+  if (millis() - memLogAt >= 5000) {
+    memLogAt = millis();
+    HAL_LOG_INFO("MEMP", "free=%u largest=%u min=%u",
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT),
+                 (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_DEFAULT));
   }
 #endif
   s_link.loop();
