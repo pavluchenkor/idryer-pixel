@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2000" height="2000" viewBox="0 0 2000 2000" font-family="Helvetica, Arial, sans-serif">
+  <style>
+    .w { fill: none; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+    .wo { fill: none; stroke: #1a1a1a; stroke-opacity: .45; stroke-width: 15; stroke-linecap: round; stroke-linejoin: round; }
+    .lbl { font-size: 24px; font-weight: bold; paint-order: stroke; stroke: #fff; stroke-width: 6px; }
+    .silk { font-size: 24px; font-weight: bold; fill: #fff; }
+  </style>
+
+  <rect width="2000" height="2000" fill="#fff"/>
+
+  <!-- Title -->
+  <text x="60" y="70" font-size="40" font-weight="bold" fill="#222">MAX98357A → ESP32-S3-DevKitC-1</text>
+  <text x="60" y="110" font-size="24" fill="#555">I2S; the amplifier is powered from an external 5 V supply</text>
+
+  <!-- Board -->
+  <image x="1150" y="170" width="628" height="1698" xlink:href="../ESP32-S3_DevKitC-1.png"/>
+  <text x="1150" y="1915" font-size="22" fill="#555">USB (UART) to computer: board power and flashing</text>
+
+  <!-- Power supply -->
+  <rect x="540" y="800" width="445" height="160" rx="10" fill="#d9dde3" stroke="#555" stroke-width="3"/>
+  <text x="762" y="870" font-size="28" font-weight="bold" fill="#222" text-anchor="middle">5 V power supply</text>
+  <g stroke="#555" stroke-width="2" fill="#9aa3ad">
+    <rect x="560" y="944" width="40" height="34" rx="4"/>
+    <rect x="880" y="944" width="40" height="34" rx="4"/>
+    <rect x="930" y="944" width="40" height="34" rx="4"/>
+  </g>
+  <text x="580" y="934" font-size="30" font-weight="bold" fill="#111" text-anchor="middle">−</text>
+  <text x="900" y="934" font-size="30" font-weight="bold" fill="#c62828" text-anchor="middle">+</text>
+  <text x="950" y="934" font-size="30" font-weight="bold" fill="#111" text-anchor="middle">−</text>
+
+  <!-- Speaker -->
+  <rect x="150" y="1250" width="190" height="190" rx="14" fill="#2b2b2b" stroke="#111" stroke-width="3"/>
+  <circle cx="245" cy="1345" r="72" fill="#555" stroke="#888" stroke-width="4"/>
+  <circle cx="245" cy="1345" r="40" fill="#3a3a3a" stroke="#777" stroke-width="3"/>
+  <circle cx="245" cy="1345" r="14" fill="#777"/>
+  <text x="245" y="1482" font-size="22" font-weight="bold" fill="#222" text-anchor="middle">Speaker</text>
+  <text x="245" y="1510" font-size="22" fill="#555" text-anchor="middle">8 Ω, 3 W</text>
+
+  <!-- MAX98357A module, rotated: header faces the board -->
+  <rect x="434" y="1128" width="456" height="432" rx="30" fill="#7b1fa2" stroke="#4a126b" stroke-width="3"/>
+  <g fill="#fff" stroke="#e0b84a" stroke-width="8">
+    <circle cx="488" cy="1182" r="24"/>
+    <circle cx="488" cy="1506" r="24"/>
+  </g>
+  <text x="532" y="1176" class="silk" font-size="26">MAX98357A</text>
+  <text x="532" y="1530" class="silk" font-size="22">I2S Amp</text>
+  <rect x="620" y="1310" width="70" height="70" rx="4" fill="#1b1b1b"/>
+  <!-- speaker pads -->
+  <g fill="#e0b84a" stroke="#a8862f" stroke-width="3">
+    <circle cx="540" cy="1300" r="17"/>
+    <circle cx="540" cy="1388" r="17"/>
+  </g>
+  <text x="574" y="1309" class="silk">+</text>
+  <text x="574" y="1397" class="silk">−</text>
+  <!-- header -->
+  <g fill="#e0b84a" stroke="#a8862f" stroke-width="3">
+    <circle cx="860" cy="1161" r="15"/>
+    <circle cx="860" cy="1222" r="15"/>
+    <circle cx="860" cy="1283" r="15"/>
+    <circle cx="860" cy="1344" r="15"/>
+    <circle cx="860" cy="1405" r="15"/>
+    <circle cx="860" cy="1466" r="15"/>
+    <circle cx="860" cy="1527" r="15"/>
+  </g>
+  <g class="silk" text-anchor="end">
+    <text x="832" y="1169">Vin</text>
+    <text x="832" y="1230">GND</text>
+    <text x="832" y="1291">SD</text>
+    <text x="832" y="1352">GAIN</text>
+    <text x="832" y="1413">DIN</text>
+    <text x="832" y="1474">BCLK</text>
+    <text x="832" y="1535">LRC</text>
+  </g>
+
+  <!-- Wires: outline -->
+  <g class="wo">
+    <path d="M340 1300 H540"/>
+    <path d="M340 1388 H540"/>
+    <path d="M860 1161 H900 V978"/>
+    <path d="M860 1222 H950 V978"/>
+    <path d="M580 978 V1040 H60 V1650 H1187"/>
+    <path d="M860 1405 H1010 V90 H1850 V1405 H1737"/>
+    <path d="M860 1466 H1187"/>
+    <path d="M860 1527 H1187"/>
+  </g>
+  <!-- Wires -->
+  <path class="w" stroke="#d32f2f" d="M340 1300 H540"/>
+  <path class="w" stroke="#333" d="M340 1388 H540"/>
+  <path class="w" stroke="#d32f2f" d="M860 1161 H900 V978"/>
+  <path class="w" stroke="#333" d="M860 1222 H950 V978"/>
+  <path class="w" stroke="#333" d="M580 978 V1040 H60 V1650 H1187"/>
+  <path class="w" stroke="#f57c00" d="M860 1405 H1010 V90 H1850 V1405 H1737"/>
+  <path class="w" stroke="#1e63c9" d="M860 1466 H1187"/>
+  <path class="w" stroke="#2e9e44" d="M860 1527 H1187"/>
+
+  <!-- Wire ends -->
+  <g stroke="#1a1a1a" stroke-width="3">
+    <circle cx="1187" cy="1466" r="11" fill="#1e63c9"/>
+    <circle cx="1187" cy="1527" r="11" fill="#2e9e44"/>
+    <circle cx="1187" cy="1650" r="11" fill="#333"/>
+    <circle cx="1737" cy="1405" r="11" fill="#f57c00"/>
+    <circle cx="860" cy="1161" r="11" fill="#d32f2f"/>
+    <circle cx="860" cy="1222" r="11" fill="#333"/>
+    <circle cx="860" cy="1405" r="11" fill="#f57c00"/>
+    <circle cx="860" cy="1466" r="11" fill="#1e63c9"/>
+    <circle cx="860" cy="1527" r="11" fill="#2e9e44"/>
+    <circle cx="540" cy="1300" r="11" fill="#d32f2f"/>
+    <circle cx="540" cy="1388" r="11" fill="#333"/>
+  </g>
+
+  <!-- Wire labels -->
+  <text x="1030" y="1452" class="lbl" fill="#1e63c9">GPIO13</text>
+  <text x="1030" y="1513" class="lbl" fill="#2e9e44">GPIO14</text>
+  <text x="1030" y="1636" class="lbl" fill="#333">GND</text>
+  <text x="1866" y="1413" class="lbl" fill="#f57c00">GPIO21</text>
+  <text x="1030" y="600" class="lbl" fill="#f57c00">DIN</text>
+
+  <!-- Connection table -->
+  <g font-size="24" fill="#222">
+    <text x="60" y="1730" font-weight="bold">MAX98357A</text>
+    <text x="300" y="1730" font-weight="bold">Connect to</text>
+    <g stroke="#1a1a1a" stroke-width="2">
+      <rect x="60" y="1752" width="26" height="14" fill="#2e9e44"/>
+      <rect x="60" y="1788" width="26" height="14" fill="#1e63c9"/>
+      <rect x="60" y="1824" width="26" height="14" fill="#f57c00"/>
+      <rect x="60" y="1860" width="26" height="14" fill="#333"/>
+      <rect x="60" y="1896" width="26" height="14" fill="#d32f2f"/>
+    </g>
+    <text x="100" y="1767">LRC</text><text x="300" y="1767">GPIO14</text>
+    <text x="100" y="1803">BCLK</text><text x="300" y="1803">GPIO13</text>
+    <text x="100" y="1839">DIN</text><text x="300" y="1839">GPIO21</text>
+    <text x="100" y="1875">GND</text><text x="300" y="1875">PSU −; a second wire from PSU − goes to board G</text>
+    <text x="100" y="1911">Vin</text><text x="300" y="1911">PSU +5 V</text>
+    <text x="100" y="1947" fill="#555">GAIN, SD</text><text x="300" y="1947" fill="#555">not connected</text>
+  </g>
+</svg>
