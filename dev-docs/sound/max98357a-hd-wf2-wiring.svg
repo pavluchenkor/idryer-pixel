@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2250" height="1580" viewBox="0 0 2250 1580" font-family="Helvetica, Arial, sans-serif">
+  <style>
+    .w { fill: none; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+    .wo { fill: none; stroke: #1a1a1a; stroke-opacity: .45; stroke-width: 15; stroke-linecap: round; stroke-linejoin: round; }
+    .lbl { font-size: 24px; font-weight: bold; paint-order: stroke; stroke: #fff; stroke-width: 6px; }
+    .silk { font-size: 22px; font-weight: bold; fill: #fff; }
+    .dup { fill: #222; stroke: #000; stroke-width: 2; }
+  </style>
+
+  <rect width="2250" height="1580" fill="#fff"/>
+
+  <!-- Title -->
+  <text x="60" y="70" font-size="40" font-weight="bold" fill="#222">MAX98357A → Huidu HD-WF2</text>
+  <text x="60" y="110" font-size="24" fill="#555">Panel on 75EX1 (ribbon), amplifier on 75EX2 (Dupont jumpers)</text>
+  <text x="60" y="142" font-size="24" fill="#555">5 V from the power terminal</text>
+
+  <!-- Board: drawing from the HD-WF2 specification V7.1 -->
+  <image x="80" y="330" width="1418" height="779" xlink:href="hd-wf2-board.png"/>
+  <rect x="80" y="330" width="1418" height="779" fill="none" stroke="#3a6fb0" stroke-width="4"/>
+  <text x="90" y="1140" font-size="22" fill="#555">Huidu HD-WF2 (top view)</text>
+
+  <!-- S1 button -->
+  <path d="M1105 334 L1060 270 H760" fill="none" stroke="#333" stroke-width="3"/>
+  <circle cx="1105" cy="368" r="40" fill="none" stroke="#c62828" stroke-width="4"/>
+  <text x="560" y="262" font-size="24" font-weight="bold" fill="#c62828">S1 button — GPIO 17</text>
+
+  <!-- LED panel and ribbon on 75EX1 -->
+  <rect x="760" y="30" width="800" height="160" rx="10" fill="#1b1b1b" stroke="#000" stroke-width="3"/>
+  <g fill="#333">
+    <circle cx="800" cy="70" r="6"/><circle cx="830" cy="70" r="6"/><circle cx="860" cy="70" r="6"/><circle cx="890" cy="70" r="6"/>
+    <circle cx="800" cy="100" r="6"/><circle cx="830" cy="100" r="6"/><circle cx="860" cy="100" r="6"/><circle cx="890" cy="100" r="6"/>
+  </g>
+  <text x="1160" y="95" font-size="28" font-weight="bold" fill="#fff" text-anchor="middle">LED panels HUB75 64×32 ×2</text>
+  <text x="1160" y="135" font-size="22" fill="#bbb" text-anchor="middle">ribbon to the INPUT of the first panel</text>
+  <text x="1160" y="168" font-size="22" fill="#bbb" text-anchor="middle">panels: 5 V from the same supply (not shown)</text>
+  <rect x="1215" y="190" width="90" height="290" fill="#b7bcc4" stroke="#7a8089" stroke-width="2"/>
+  <g stroke="#9aa0a8" stroke-width="2">
+    <line x1="1230" y1="190" x2="1230" y2="480"/><line x1="1245" y1="190" x2="1245" y2="480"/>
+    <line x1="1260" y1="190" x2="1260" y2="480"/><line x1="1275" y1="190" x2="1275" y2="480"/>
+    <line x1="1290" y1="190" x2="1290" y2="480"/>
+  </g>
+  <rect x="1203" y="462" width="114" height="398" rx="6" fill="#4a4a4a" stroke="#222" stroke-width="3"/>
+  <text x="1260" y="680" font-size="22" font-weight="bold" fill="#fff" text-anchor="middle" transform="rotate(-90 1260 680)">IDC 16 → 75EX1</text>
+
+  <!-- 5 V power supply -->
+  <rect x="420" y="1260" width="480" height="150" rx="10" fill="#d9dde3" stroke="#555" stroke-width="3"/>
+  <text x="660" y="1340" font-size="28" font-weight="bold" fill="#222" text-anchor="middle">5 V power supply</text>
+  <g stroke="#555" stroke-width="2" fill="#9aa3ad">
+    <rect x="592" y="1244" width="40" height="34" rx="4"/>
+    <rect x="765" y="1244" width="40" height="34" rx="4"/>
+  </g>
+  <text x="612" y="1308" font-size="30" font-weight="bold" fill="#c62828" text-anchor="middle">+</text>
+  <text x="785" y="1308" font-size="30" font-weight="bold" fill="#111" text-anchor="middle">−</text>
+
+  <!-- Speaker -->
+  <rect x="1880" y="150" width="190" height="170" rx="14" fill="#2b2b2b" stroke="#111" stroke-width="3"/>
+  <circle cx="1975" cy="235" r="66" fill="#555" stroke="#888" stroke-width="4"/>
+  <circle cx="1975" cy="235" r="36" fill="#3a3a3a" stroke="#777" stroke-width="3"/>
+  <circle cx="1975" cy="235" r="12" fill="#777"/>
+  <text x="1880" y="130" font-size="22" font-weight="bold" fill="#222">Speaker</text>
+  <text x="1975" y="130" font-size="22" fill="#555">8 Ω, 3 W</text>
+
+  <!-- MAX98357A module, rotated: header faces 75EX2 -->
+  <rect x="1700" y="420" width="372" height="352" rx="26" fill="#7b1fa2" stroke="#4a126b" stroke-width="3"/>
+  <g fill="#fff" stroke="#e0b84a" stroke-width="7">
+    <circle cx="2034" cy="458" r="20"/>
+    <circle cx="2034" cy="734" r="20"/>
+  </g>
+  <g fill="#e0b84a" stroke="#a8862f" stroke-width="3">
+    <circle cx="1990" cy="540" r="15"/>
+    <circle cx="1990" cy="652" r="15"/>
+  </g>
+  <text x="1955" y="548" class="silk" text-anchor="end">−</text>
+  <text x="1955" y="660" class="silk" text-anchor="end">+</text>
+  <text x="1880" y="470" class="silk" font-size="24" text-anchor="middle">MAX98357A</text>
+  <rect x="1860" y="566" width="56" height="56" rx="4" fill="#1b1b1b"/>
+  <g class="silk" font-size="19">
+    <text x="1754" y="454">LRC</text><text x="1754" y="504">BCLK</text><text x="1754" y="553">DIN</text>
+    <text x="1754" y="603">GAIN</text><text x="1754" y="653">SD</text><text x="1754" y="702">GND</text>
+    <text x="1754" y="752">Vin</text>
+  </g>
+  <g fill="#e0b84a" stroke="#a8862f" stroke-width="3">
+    <circle cx="1730" cy="447" r="13"/><circle cx="1730" cy="497" r="13"/><circle cx="1730" cy="546" r="13"/>
+    <circle cx="1730" cy="596" r="13"/><circle cx="1730" cy="646" r="13"/><circle cx="1730" cy="695" r="13"/>
+    <circle cx="1730" cy="745" r="13"/>
+  </g>
+
+  <!-- Dupont housings: 75EX2 pins 1–4 and module pins -->
+  <g class="dup">
+    <rect x="1390" y="464" width="44" height="44" rx="4"/>
+    <rect x="1439" y="464" width="44" height="44" rx="4"/>
+    <rect x="1390" y="514" width="44" height="44" rx="4"/>
+    <rect x="1710" y="427" width="40" height="40" rx="4"/>
+    <rect x="1710" y="477" width="40" height="40" rx="4"/>
+    <rect x="1710" y="526" width="40" height="40" rx="4"/>
+    <rect x="1710" y="675" width="40" height="40" rx="4"/>
+    <rect x="1710" y="725" width="40" height="40" rx="4"/>
+  </g>
+  <text x="1436" y="452" font-size="20" font-weight="bold" fill="#222" text-anchor="middle">75EX2</text>
+  <g font-size="18" font-weight="bold" fill="#fff" text-anchor="middle">
+    <text x="1412" y="492">1</text><text x="1461" y="492">2</text>
+    <text x="1412" y="542">3</text>
+  </g>
+
+  <!-- Wires: outline -->
+  <g class="wo">
+    <path d="M1990 540 H2110 V320 H2010"/>
+    <path d="M1990 652 H2140 V260 H2070"/>
+    <path d="M1710 447 C1600 447 1560 486 1475 486"/>
+    <path d="M1710 497 C1590 497 1520 511 1460 511 C1430 511 1412 500 1412 494"/>
+    <path d="M1710 546 C1590 546 1520 566 1460 566 C1430 566 1412 552 1412 544"/>
+    <path d="M1710 695 C1600 695 1600 915 1400 915 H860 C810 915 790 925 785 957"/>
+    <path d="M1710 745 C1600 745 1580 875 1380 875 H700 C645 875 628 900 625 957"/>
+    <path d="M612 1244 V957"/>
+    <path d="M785 1244 V957"/>
+  </g>
+  <!-- Wires -->
+  <path class="w" stroke="#333" d="M1990 540 H2110 V320 H2010"/>
+  <path class="w" stroke="#d32f2f" d="M1990 652 H2140 V260 H2070"/>
+  <path class="w" stroke="#2e9e44" d="M1710 447 C1600 447 1560 486 1475 486"/>
+  <path class="w" stroke="#1e63c9" d="M1710 497 C1590 497 1520 511 1460 511 C1430 511 1412 500 1412 494"/>
+  <path class="w" stroke="#f57c00" d="M1710 546 C1590 546 1520 566 1460 566 C1430 566 1412 552 1412 544"/>
+  <path class="w" stroke="#333" d="M1710 695 C1600 695 1600 915 1400 915 H860 C810 915 790 925 785 957"/>
+  <path class="w" stroke="#d32f2f" d="M1710 745 C1600 745 1580 875 1380 875 H700 C645 875 628 900 625 957"/>
+  <path class="w" stroke="#d32f2f" d="M612 1244 V957"/>
+  <path class="w" stroke="#333" d="M785 1244 V957"/>
+
+  <!-- Terminal screws -->
+  <g stroke="#1a1a1a" stroke-width="3">
+    <circle cx="625" cy="957" r="22" fill="#c9ced6"/>
+    <circle cx="785" cy="957" r="22" fill="#c9ced6"/>
+  </g>
+  <text x="625" y="1010" class="lbl" fill="#c62828" text-anchor="middle">5V</text>
+  <text x="785" y="1010" class="lbl" fill="#111" text-anchor="middle">GND</text>
+
+  <!-- Connection table -->
+  <g font-size="24" fill="#222">
+    <text x="1120" y="1215" font-weight="bold">MAX98357A</text>
+    <text x="1320" y="1215" font-weight="bold">75EX2 pin</text>
+    <text x="1500" y="1215" font-weight="bold">HUB75</text>
+    <text x="1630" y="1215" font-weight="bold">GPIO</text>
+    <g stroke="#1a1a1a" stroke-width="2">
+      <rect x="1080" y="1237" width="26" height="14" fill="#1e63c9"/>
+      <rect x="1080" y="1273" width="26" height="14" fill="#2e9e44"/>
+      <rect x="1080" y="1309" width="26" height="14" fill="#f57c00"/>
+      <rect x="1080" y="1345" width="26" height="14" fill="#333"/>
+      <rect x="1080" y="1381" width="26" height="14" fill="#d32f2f"/>
+    </g>
+    <text x="1120" y="1252">BCLK</text><text x="1320" y="1252">1</text><text x="1500" y="1252">R1</text><text x="1630" y="1252">4</text>
+    <text x="1120" y="1288">LRC</text><text x="1320" y="1288">2</text><text x="1500" y="1288">G1</text><text x="1630" y="1288">8</text>
+    <text x="1120" y="1324">DIN</text><text x="1320" y="1324">3</text><text x="1500" y="1324">B1</text><text x="1630" y="1324">12</text>
+    <text x="1120" y="1360">GND</text><text x="1320" y="1360">power terminal GND</text>
+    <text x="1120" y="1396">Vin</text><text x="1320" y="1396">power terminal 5V</text>
+    <text x="1120" y="1432" fill="#555">GAIN, SD</text><text x="1320" y="1432" fill="#555">not connected</text>
+    <text x="1080" y="1490" font-size="22" fill="#555">Pin 1 of 75EX2 is the square pad next to the ▶ mark.</text>
+    <text x="1080" y="1522" font-size="22" fill="#555">Female–female Dupont jumpers on the 2.54 mm header.</text>
+  </g>
+</svg>

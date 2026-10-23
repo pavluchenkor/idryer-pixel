@@ -25,7 +25,7 @@ iDryer Pixel — светодиодная панель 128×32 для ваших
 !!! warning
     Никогда не подключайте и не отключайте панели при поданном питании.
 
-Схема подключения и прошивка — в [README репозитория](https://github.com/pavluchenkor/idryer-pixel).
+Схема подключения — [Подключение](wiring.md). Прошивка — в [README репозитория](https://github.com/pavluchenkor/idryer-pixel).
 
 ![Подключение панелей и контроллера](../img/pixel-02-wiring.jpg)
 

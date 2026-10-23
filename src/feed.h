@@ -67,6 +67,8 @@ struct Item : Member {
   bool valid = false;
   char cursor[48] = ""; // имя элемента в кольце; возвращается порталу в запросе
   uint8_t index = 0;    // номер элемента в кольце; 0 — начало нового круга
+  // Пришёл без запроса (ev): у устройства сменился режим или пришло событие ошибки.
+  bool outOfTurn = false;
   uint32_t receivedMs = 0;
   uint8_t memberCount = 1, membersReceived = 0;
   Member extra[kMaxMembers - 1];

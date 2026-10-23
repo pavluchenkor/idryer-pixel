@@ -175,6 +175,7 @@ void onItem(JsonObjectConst args) {
   item = Item();
   fillMember(item, args);
   s_urgent = args["ev"] | false;
+  item.outOfTurn = s_urgent;
   item.valid = true;
   item.receivedMs = millis();
   strlcpy(item.cursor, cursor, sizeof(item.cursor));

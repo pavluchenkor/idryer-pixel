@@ -70,6 +70,40 @@
           scope: global
           default: 15
 
+    # ─── ЗВУК ──────────────────────────────────────────────
+    - id: sound
+      type: submenu
+      title: { ru: "ЗВУК", en: "SOUND" }
+      children:
+
+        # 0 — звук выключен.
+        - id: volume
+          type: value
+          title: { ru: "ГРОМКОСТЬ", en: "VOLUME" }
+          unit: { ru: "%", en: "%" }
+          vtype: uint8
+          min: 0
+          max: 100
+          step: 1
+          bind: volume
+          persist: true
+          scope: global
+          default: 50
+
+        # Громкость 0…100 % масштабируется в пределах этого значения.
+        - id: volume_limit
+          type: value
+          title: { ru: "ПРЕДЕЛ ГРОМКОСТИ", en: "VOLUME LIMIT" }
+          unit: { ru: "%", en: "%" }
+          vtype: uint8
+          min: 10
+          max: 100
+          step: 5
+          bind: volume_limit
+          persist: true
+          scope: global
+          default: 80
+
     # ─── Стандартный переключатель ядра: игнор внешних команд ────────────
     - id: ignore_external_cmd
       type: toggle

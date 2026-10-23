@@ -87,6 +87,14 @@ void onSet(JsonObjectConst data) {
     if (val < 15 || val > 120) return;
     menu_apply_by_bind("page_sec", (float)val);
     break;
+  case MENU_VOLUME:
+    if (val > 100) return;
+    menu_apply_by_bind("volume", (float)val);
+    break;
+  case MENU_VOLUME_LIMIT:
+    if (val < 10 || val > 100) return;
+    menu_apply_by_bind("volume_limit", (float)val);
+    break;
   case MENU_IGNORE_EXTERNAL_CMD:
     menu_apply_by_bind("ign_ext_cmd", val ? 1.0f : 0.0f);
     s_link->setIgnoreExternalCmd(val != 0);
@@ -151,6 +159,12 @@ void setBrightness(uint8_t pct) {
   publishDelta(MENU_BRIGHTNESS);
 }
 
+void setVolume(uint8_t pct) {
+  if (pct > 100) pct = 100;
+  menu_apply_by_bind("volume", (float)pct);
+  publishDelta(MENU_VOLUME);
+}
+
 bool handleInvoke(const char *action) {
   if (strcmp(action, "device.getConfig") != 0) return false;
   s_publishPending = true;
@@ -168,5 +182,11 @@ uint32_t pageMs() {
 }
 
 uint32_t displayRevision() { return s_revision; }
+
+uint8_t soundGainPct() {
+  const uint8_t volume = menu.volume > 100 ? 100 : menu.volume;
+  const uint8_t limit = menu.volume_limit > 100 ? 100 : menu.volume_limit;
+  return (uint8_t)((uint16_t)volume * limit / 100);
+}
 
 } // namespace settings

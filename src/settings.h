@@ -33,6 +33,9 @@ void setDisplayOn(bool on);
 // изменение. Используется настройкой яркости на карточке.
 void setBrightness(uint8_t pct);
 
+// Громкость 0…100 %: сохраняется в меню, портал получает изменение.
+void setVolume(uint8_t pct);
+
 // Обработка invoke device.getConfig. Возвращает true, если действие принято.
 bool handleInvoke(const char *action);
 
@@ -42,5 +45,9 @@ uint32_t pageMs();
 // Меняется при каждом изменении настроек экрана: по нему отрисовка узнаёт,
 // что яркость нужно применить заново.
 uint32_t displayRevision();
+
+// Громкость звука, % полной шкалы: громкость меню 0…100 % в пределах
+// «предела громкости». Читается из потока звука.
+uint8_t soundGainPct();
 
 } // namespace settings

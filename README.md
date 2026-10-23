@@ -38,10 +38,20 @@ Early development.
 Both controllers run the same firmware. They differ in pin assignment
 and in how the panel is connected.
 
-## Wiring: ESP32-S3-DevKitC-1
+## Wiring
 
-**Power the panels from 5 V only. Never connect or disconnect the panel
-while power is applied.**
+**Power the panels, the controller and the amplifier from 5 V only.
+Never connect or disconnect the panels or the amplifier while power is
+applied.**
+
+The MAX98357A amplifier with a speaker is optional: without it the panel
+works the same, only without sound. The amplifier is powered from the
+same 5 V supply; the grounds of the amplifier, the controller and the
+power supply are connected.
+
+### ESP32-S3-DevKitC-1
+
+#### Panels
 
 The panel is connected directly to the board with jumper wires. All
 signals are on header J1.
@@ -79,18 +89,65 @@ column, pin 3 is next to pin 1. The two GND pins are in the same row.
 Keep the signal wires shorter than 20 cm. The panel clock is 16 MHz in
 this variant; at 20 MHz the image is corrupted on unbuffered wires.
 
-## Wiring: Huidu HD-WF2
+#### Sound amplifier
 
-**Power the controller and the panels from 5 V only. The specified range
-of the controller is 4.2–5.5 V.**
+| MAX98357A | ESP32-S3-DevKitC-1 |
+| --- | --- |
+| BCLK | GPIO 13 |
+| LRC | GPIO 14 |
+| DIN | GPIO 21 |
+| GND | GND |
+| Vin | +5 V of the power supply |
+| GAIN, SD | not connected |
+
+Connect a 4–8 Ω speaker to the **+** and **−** pads of the module.
+
+![MAX98357A wiring to ESP32-S3-DevKitC-1](dev-docs/sound/max98357a-devkitc-wiring.png)
+
+### Huidu HD-WF2
+
+**The specified supply range of the controller is 4.2–5.5 V.**
 
 This variant has not been verified on hardware.
 
+#### Panels
+
 1. Connect connector **75EX1** of the controller to the input of the
-   first panel with the ribbon cable. Connector 75EX2 is not used.
+   first panel with the ribbon cable.
 2. Connect the output of the first panel to the input of the second panel.
 3. Connect 5 V to the power terminal of the controller and to both panels.
 4. Connect the controller to the computer through its USB port.
+
+The panel runs on 75EX1 only: the two HUB75 connectors cannot work at the
+same time, so connector 75EX2 is free.
+
+#### Sound amplifier
+
+The amplifier is connected to the free **75EX2** connector with
+female–female Dupont jumpers. Pin 1 of the connector is the square pad
+next to the ▶ mark. Pins 1–3 are used.
+
+| MAX98357A | 75EX2 pin | HUB75 signal | GPIO |
+| --- | --- | --- | --- |
+| BCLK | 1 | R1 | 4 |
+| LRC | 2 | G1 | 8 |
+| DIN | 3 | B1 | 12 |
+| GND | GND power terminal of the controller | — | — |
+| Vin | 5V power terminal of the controller | — | — |
+| GAIN, SD | not connected | — | — |
+
+Connector 75EX2 has no 5 V pin. The Vin and GND wires of the amplifier go
+into the 5V and GND terminals together with the power supply wires.
+
+The 75EX2 lines go from the ESP32-S3 through a buffer on the board.
+Whether this buffer is always enabled has not been verified on hardware.
+
+![MAX98357A wiring to Huidu HD-WF2](dev-docs/sound/max98357a-hd-wf2-wiring.png)
+
+#### Button S1
+
+Button S1 on the board is connected to GPIO 17. The firmware does not use
+it yet.
 
 ## Build and flash
 

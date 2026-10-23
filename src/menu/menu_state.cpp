@@ -13,6 +13,8 @@ void MenuState::initDefaults(){
   this->brightness = (uint8_t)40;
   this->psu_w = (uint16_t)20;
   this->page_sec = (uint16_t)15;
+  this->volume = (uint8_t)50;
+  this->volume_limit = (uint8_t)80;
   this->ign_ext_cmd = false;
   this->units_count = (uint8_t)1;
   this->language = (uint8_t)1;
@@ -34,6 +36,8 @@ void MenuState::loadFromNVS(){
   ee_read("brightness", this->brightness);
   ee_read("psu_w", this->psu_w);
   ee_read("page_sec", this->page_sec);
+  ee_read("volume", this->volume);
+  ee_read("volume_limit", this->volume_limit);
   ee_read("ign_ext_cmd", this->ign_ext_cmd);
   ee_read("units_count", this->units_count);
   ee_read("language", this->language);
@@ -50,6 +54,8 @@ void MenuState::saveToNVS(){
   ee_store_field("brightness", this->brightness);
   ee_store_field("psu_w", this->psu_w);
   ee_store_field("page_sec", this->page_sec);
+  ee_store_field("volume", this->volume);
+  ee_store_field("volume_limit", this->volume_limit);
   ee_store_field("ign_ext_cmd", this->ign_ext_cmd);
   ee_store_field("units_count", this->units_count);
   ee_store_field("language", this->language);

@@ -1,5 +1,6 @@
 title: iDryer Pixel
 nav:
   - README.md
+  - Подключение: wiring.md
   - Устранение неполадок: troubleshooting.md
   - Ключ YouTube: youtube-api-key.md

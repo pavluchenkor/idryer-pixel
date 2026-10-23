@@ -19,6 +19,8 @@ const MenuBinding g_bindings[] = {
   {MENU_BRIGHTNESS, "brightness", VT_U8, (void*)&menu.brightness, true, nullptr, false, SCOPE_GLOBAL},
   {MENU_PSU_W, "psu_w", VT_U16, (void*)&menu.psu_w, true, nullptr, false, SCOPE_GLOBAL},
   {MENU_PAGE_SEC, "page_sec", VT_U16, (void*)&menu.page_sec, true, nullptr, false, SCOPE_GLOBAL},
+  {MENU_VOLUME, "volume", VT_U8, (void*)&menu.volume, true, nullptr, false, SCOPE_GLOBAL},
+  {MENU_VOLUME_LIMIT, "volume_limit", VT_U8, (void*)&menu.volume_limit, true, nullptr, false, SCOPE_GLOBAL},
   {MENU_IGNORE_EXTERNAL_CMD, "ign_ext_cmd", VT_BOOL, (void*)&menu.ign_ext_cmd, true, nullptr, false, SCOPE_GLOBAL},
   {MENU_UNITS_COUNT, "units_count", VT_U8, (void*)&menu.units_count, true, nullptr, false, SCOPE_GLOBAL},
   {MENU_LANGUAGE, "language", VT_U8, (void*)&menu.language, true, nullptr, false, SCOPE_GLOBAL},

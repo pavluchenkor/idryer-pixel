@@ -31,12 +31,14 @@
 #include <BusyRegular5.h>
 #include <BusyRegular7.h>
 
+#include "alerts.h"
 #include "assets.h"
 #include "feed.h"
 #include "printer_probe.h"
 #include "qr_setup.h"
 #include "screens.h"
 #include "settings.h"
+#include "sound.h"
 
 namespace {
 using pk::Rgb;
@@ -241,6 +243,25 @@ void applyDisplaySettings() {
   gammaTable.generateForBrightness(brightness);
 }
 
+// Кольцо на каждую ноту мотива: доходит до углов за время ноты, цвет по ступени.
+constexpr Rgb kNoteColors[7] = {
+    {255, 40, 40}, {255, 140, 0}, {255, 220, 0}, {40, 210, 60},
+    {0, 190, 255}, {40, 80, 255}, {170, 60, 255},
+};
+
+void drawTuneRing(uint32_t now) {
+  uint8_t degree;
+  uint32_t since;
+  uint16_t ms;
+  if (!sound::tuneNote(now, degree, since, ms) || degree < 1 || degree > 7) return;
+  pk::Ring ring;
+  ring.strength = 110;
+  ring.travelMs = ms;
+  ring.pauseMs = 0;
+  ring.color = kNoteColors[degree - 1];
+  pk::drawRing(canvas, 0, 0, 128, 32, ring, since);
+}
+
 void renderTask(void *) {
   TickType_t wake = xTaskGetTickCount();
   uint32_t appliedRevision = settings::displayRevision();
@@ -269,6 +290,7 @@ void renderTask(void *) {
                            ? pk::Transition::DiagonalWipe
                            : pk::Transition::CrossDissolve;
       if (!next.item && (shown.item || state != shownState)) stateSinceMs = now;
+      if (next.item && next.generation != shown.generation) alerts::onItemShown(feed::current(), next.generation);
       shown = next;
       shownState = state;
       pageSinceMs = now;
@@ -311,6 +333,7 @@ void renderTask(void *) {
       if (progress >= 1) inTransition = false;
       else pk::applyTransition(canvas, fromCanvas, transitionType, progress);
     }
+    drawTuneRing(now);
     canvas.present(display, gammaTable.lut);
     // Самый долгий кадр за минуту — в журнал: кадр дольше 33 мс оставляет без
     // времени основной цикл (MQTT), и брокер считает панель пропавшей.
@@ -341,6 +364,11 @@ void cardDisplayOff(uint8_t, JsonObjectConst) { settings::setDisplayOn(false); }
 void cardBrightness(uint8_t, JsonObjectConst args) {
   settings::setBrightness((uint8_t)(args["brightness"] | 0.0f));
 }
+void cardVolume(uint8_t, JsonObjectConst args) {
+  settings::setVolume((uint8_t)(args["volume"] | 0.0f));
+}
+// Вызов прибора: панель подаёт звук.
+void cardFind(uint8_t, JsonObjectConst) { sound::play("info"); }
 
 void declareCard() {
   auto &card = s_link.card();
@@ -355,6 +383,12 @@ void declareCard() {
       .name("ru", "Яркость").name("en", "Brightness")
       .live()
       .param("brightness", "brightness", MENU_BRIGHTNESS);
+  card.action("volume", nullptr, cardVolume)
+      .name("ru", "Громкость").name("en", "Volume")
+      .live()
+      .param("volume", "volume", MENU_VOLUME);
+  // Без смены режима — постоянная кнопка шапки карточки.
+  card.action("find", nullptr, cardFind).deviceClass("identify");
 }
 
 // Режим юнита следует за настройкой индикации, откуда бы её ни изменили:
@@ -376,6 +410,8 @@ void onInvoke(JsonObjectConst data) {
 } // namespace
 
 void setup() {
+  // Пока выводы I2S висят в воздухе, усилитель шумит.
+  sound::begin();
   Serial.begin(115200);
 
   // Порог детектора просадки питания — 2,84 В. Значение сборки по умолчанию
@@ -406,6 +442,7 @@ void setup() {
   assets::begin(s_link);
   display = panelCreate();
   applyDisplaySettings();
+  sound::play("boot");
 
   // Отвязка в приложении или на портале: ядро стирает секрет и снова ждёт привязки.
   s_link.onCommand("revoke", [](JsonObjectConst) { s_link.handleRevoke(); });

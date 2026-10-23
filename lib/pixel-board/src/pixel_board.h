@@ -42,8 +42,13 @@ constexpr int kPanelCount = PIXEL_PANEL_CHAIN;
 #define PIXEL_LAT_PIN 33
 #define PIXEL_OE_PIN 35
 #define PIXEL_CLK_PIN 34
-#define PIXEL_BUTTON_PIN 17
+#define PIXEL_BUTTON_PIN 17 // кнопка S1 на плате; прошивка пока не использует
 #define PIXEL_RUN_LED_PIN 40
+// Усилитель MAX98357A на разъёме 75EX2 (контакты 1–3). На оборудовании не
+// проверено: включён ли буфер 75EX2 постоянно, не подтверждено.
+#define PIXEL_I2S_BCLK_PIN 4
+#define PIXEL_I2S_LRC_PIN 8
+#define PIXEL_I2S_DIN_PIN 12
 #ifndef PIXEL_PANEL_CLOCK
 #define PIXEL_PANEL_CLOCK HZ_20M
 #endif
@@ -67,6 +72,10 @@ constexpr int kPanelCount = PIXEL_PANEL_CHAIN;
 #define PIXEL_LAT_PIN 10
 #define PIXEL_OE_PIN 11
 #define PIXEL_CLK_PIN 12
+// Усилитель MAX98357A, проводами.
+#define PIXEL_I2S_BCLK_PIN 13
+#define PIXEL_I2S_LRC_PIN 14
+#define PIXEL_I2S_DIN_PIN 21
 // На проводах без буфера 20 МГц искажают изображение, рабочая частота — 16 МГц.
 // На ней библиотека матрицы огрубляет один младший бит цвета.
 #ifndef PIXEL_PANEL_CLOCK
