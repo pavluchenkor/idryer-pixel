@@ -18,8 +18,7 @@ constexpr uint32_t kStackBytes = 4096;
 constexpr size_t kChunk = 256;          // отсчётов за одну запись в I2S
 constexpr uint32_t kDmaFrames = 6 * 240; // буферы DMA драйвера ESP_I2S
 
-// Сигнал без файла. ВРЕМЕННО: мотив из «Близких контактов третьей степени»,
-// до публикации заменить последний тон.
+// Сигнал без файла: мотив тонами.
 struct Note {
   uint16_t hz;
   uint16_t ms;
