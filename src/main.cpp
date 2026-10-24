@@ -13,6 +13,7 @@
 #include <WiFi.h>
 #include <new>
 #include <iDryer.h>
+#include <ota_receiver.h>
 #include <platform/arduino/EspTouchProvisioner.h>
 #include <hal/hal_types.h>
 #include <hal/brownout_hal.h>
@@ -50,6 +51,8 @@ const iDryer::Config kConfig = {
     // нельзя, поэтому период — раз в час.
     .telemetryPeriodMs = 3600000,
     .telemetryPeriodIdleMs = 3600000,
+    // Панель только показывает: обновление прерывает показ и ничего не портит.
+    .otaInterrupt = iDryer::OTA_INTERRUPT_PIXEL,
     .hardwareVersion = PIXEL_BOARD_NAME,
     .firmwareVersion = PIXEL_FW_VERSION,
     .model = "iDryer Pixel",
@@ -205,6 +208,25 @@ void drawStatus(LinkState state, uint32_t now) {
   textIn(&BusyRegular5, left, 25, width, 7, view.hint, {130, 130, 136});
 }
 
+// Идёт обновление прошивки: onOtaBegin ставит, onOtaAbort снимает.
+volatile bool s_otaActive = false;
+
+// Экран обновления: раскладка экрана связи, перелив непрерывный.
+void drawUpdating(uint32_t now) {
+  textIn(&BusyRegular7, 2, 0, 88, 10, "iDryer Pixel", {190, 190, 190}, pk::Align::Left);
+  pk::PlateStyle plate;
+  plate.radius = 4;
+  plate.fill = pk::Paint::fromBase({255, 159, 10});
+  plate.bevel = 40;
+  pk::drawPlate(canvas, 0, 11, 128, 13, plate);
+  pk::Shine shine;
+  shine.dir = pk::Dir::Horizontal;
+  shine.pauseMs = 400;
+  pk::drawShine(canvas, 0, 11, 128, 13, 4, shine, now);
+  textIn(&BusyBold10, 0, 11, 128, 13, "UPDATE", pk::kWhite);
+  textIn(&BusyRegular5, 0, 25, 128, 7, "DO NOT POWER OFF", {130, 130, 136});
+}
+
 bool isLastPage(const feed::Item &item, int page) { return screens::nextPage(item, page) < 0; }
 
 // Начать показ элемента: первый экран.
@@ -274,6 +296,15 @@ void renderTask(void *) {
     // Индикация выключена: панель погашена, рисовать нечего.
     if (!settings::display().on) {
       canvas.clear();
+      canvas.present(display, gammaTable.lut);
+      vTaskDelayUntil(&wake, pdMS_TO_TICKS(kFrameMs));
+      continue;
+    }
+    // Обновление прошивки: анимация закрыта, на экране только надпись.
+    if (s_otaActive) {
+      useAnimation("", now);
+      canvas.clear();
+      drawUpdating(now);
       canvas.present(display, gammaTable.lut);
       vTaskDelayUntil(&wake, pdMS_TO_TICKS(kFrameMs));
       continue;
@@ -438,6 +469,11 @@ void setup() {
 
   feed::begin(s_link);
   s_link.begin();
+  // Приём OTA. Новая прошивка помечает себя рабочей, иначе загрузчик её откатит.
+  idryer::OtaReceiver::instance().begin(&s_link, "idryer_pixel");
+  idryer::OtaReceiver::markCurrentBootValid();
+  s_link.onOtaBegin([]() { s_otaActive = true; });
+  s_link.onOtaAbort([]() { s_otaActive = false; });
   settings::begin(s_link);
   assets::begin(s_link);
   display = panelCreate();
@@ -457,7 +493,8 @@ void setup() {
   syncUnitMode();
 
   stateSinceMs = millis();
-  xTaskCreatePinnedToCore(renderTask, "render", 8192, nullptr, 2, nullptr, 1);
+  // Стек по замеру: занято до 3,2 КБ, с анимацией тоже.
+  xTaskCreatePinnedToCore(renderTask, "render", 5120, nullptr, 2, nullptr, 1);
 #ifdef PIXEL_PRINTER_PROBE
   printer_probe::begin();
 #endif
@@ -507,16 +544,40 @@ void loop() {
   static uint32_t memLogAt = 0;
   if (millis() - memLogAt >= 5000) {
     memLogAt = millis();
-    HAL_LOG_INFO("MEMP", "free=%u largest=%u min=%u",
+    TaskHandle_t render = xTaskGetHandle("render");
+    HAL_LOG_INFO("MEMP", "free=%u largest=%u min=%u stack_left loop=%u render=%u",
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT),
-                 (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_DEFAULT));
+                 (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_DEFAULT),
+                 (unsigned)uxTaskGetStackHighWaterMark(nullptr),
+                 render ? (unsigned)uxTaskGetStackHighWaterMark(render) : 0u);
+  }
+  // Раз в минуту: запас стека каждой задачи (минимум свободного стека за всё
+  // время, байт) и куча по типам памяти. Через Serial: список длиннее строки журнала.
+  static uint32_t taskLogAt = 0;
+  if (millis() - taskLogAt >= 60000) {
+    taskLogAt = millis();
+    static char list[2048];
+    vTaskList(list);
+    Serial.printf("[TASKS] name state prio stack_left num core\n%s[TASKS] end\n", list);
+    multi_heap_info_t hi;
+    heap_caps_get_info(&hi, MALLOC_CAP_INTERNAL);
+    Serial.printf("[HEAPI] internal free=%u alloc=%u largest=%u min=%u blocks=%u free_blocks=%u\n",
+                  (unsigned)hi.total_free_bytes, (unsigned)hi.total_allocated_bytes,
+                  (unsigned)hi.largest_free_block, (unsigned)hi.minimum_free_bytes,
+                  (unsigned)hi.allocated_blocks, (unsigned)hi.free_blocks);
+    heap_caps_get_info(&hi, MALLOC_CAP_DMA);
+    Serial.printf("[HEAPI] dma free=%u alloc=%u largest=%u\n", (unsigned)hi.total_free_bytes,
+                  (unsigned)hi.total_allocated_bytes, (unsigned)hi.largest_free_block);
   }
 #endif
   s_link.loop();
   settings::loop();
-  feed::loop(millis());
-  assets::loop(millis());
+  // Во время OTA ленту не запрашиваем: ядро отклоняет команды и шлёт предупреждения.
+  if (!s_otaActive) {
+    feed::loop(millis());
+    assets::loop(millis());
+  }
   syncUnitMode();
   watchLink(millis());
 }

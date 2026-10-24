@@ -31,3 +31,5 @@
 - **Link resilience.** Watchdog: no broker — Wi-Fi reconnect, after 5 minutes — reboot. The feed request does not pile up in memory on a stalled link.
 - **Stand tools:** board binding, dryer simulator, timestamped board log.
 - **Sound.** MAX98357A amplifier over I2S. Device error and mode change sounds — WAV files in LittleFS, startup sound with rings. Volume and volume limit in the menu, volume slider on the card, identify button.
+- **Over-the-air update.** Firmware is received from the portal; during the update the panel shows UPDATE, the feed and animations stop.
+- **Memory.** FreeRTOS, heap, ring buffer and RMT code moved to flash, task stacks sized by measurement: 84 KB free at runtime instead of 55 KB.
