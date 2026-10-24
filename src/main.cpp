@@ -470,7 +470,7 @@ void setup() {
   feed::begin(s_link);
   s_link.begin();
   // Приём OTA. Новая прошивка помечает себя рабочей, иначе загрузчик её откатит.
-  idryer::OtaReceiver::instance().begin(&s_link, "idryer_pixel");
+  idryer::OtaReceiver::instance().begin(&s_link, iDryer::FIRMWARE_PRODUCT_IDRYER_PIXEL);
   idryer::OtaReceiver::markCurrentBootValid();
   s_link.onOtaBegin([]() { s_otaActive = true; });
   s_link.onOtaAbort([]() { s_otaActive = false; });
