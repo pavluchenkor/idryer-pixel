@@ -471,7 +471,10 @@ void setup() {
 
   feed::begin(s_link);
   // HTTP-принтеры в локальной сети: список и ключи — в NVS панели.
+  // Проба опроса меряет соединения сама — модуль ядра ей не мешает.
+#ifndef PIXEL_PRINTER_PROBE
   s_link.enableHttpPrinters(iDryer::PRINTERS_HTTP_MAX_PIXEL);
+#endif
   s_link.begin();
   // Приём OTA. Новая прошивка помечает себя рабочей, иначе загрузчик её откатит.
   idryer::OtaReceiver::instance().begin(&s_link, iDryer::FIRMWARE_PRODUCT_IDRYER_PIXEL);

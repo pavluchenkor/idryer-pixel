@@ -200,7 +200,8 @@ void loop() {
     summary();
   }
 #if PROBE_BAMBU_COUNT > 0
-  if (WiFi.status() != WL_CONNECTED) return;
+  // Как в рабочей прошивке: сначала соединение с порталом, потом принтеры.
+  if (WiFi.status() != WL_CONNECTED || millis() < 20000) return;
   for (int i = 0; i < PROBE_BAMBU_COUNT; ++i) bambuStep(i);
 #endif
 }
