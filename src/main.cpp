@@ -40,6 +40,7 @@
 #include "screens.h"
 #include "settings.h"
 #include "sound.h"
+#include "version.h"
 
 namespace {
 using pk::Rgb;
@@ -54,7 +55,7 @@ const iDryer::Config kConfig = {
     // Панель только показывает: обновление прерывает показ и ничего не портит.
     .otaInterrupt = iDryer::OTA_INTERRUPT_PIXEL,
     .hardwareVersion = PIXEL_BOARD_NAME,
-    .firmwareVersion = PIXEL_FW_VERSION,
+    .firmwareVersion = VERSION_STR,
     .model = "iDryer Pixel",
 };
 iDryer::Link s_link(kConfig);

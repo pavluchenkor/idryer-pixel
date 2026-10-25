@@ -32,6 +32,8 @@ IDRYER_FLASHER_DEBUG=1 pio run -e esp32s3-devkitc-prod
 [FLASHER] debug: …/flasher-portal/firmware/idryer-pixel/debug/esp32s3-devkitc/v0.1.0-debug.202610241157
 ```
 
+Суффикс `-debug.<время>` попадает и в прошивку (`VERSION_SUFFIX` в `src/version.h`): после обновления устройство сообщает порталу ту же версию, что у сборки, и портал закрывает обновление.
+
 Строки `[FLASHER]` нет — прошивка взялась из кэша. Удалите готовый файл и соберите снова:
 
 ```bash
@@ -68,7 +70,7 @@ sync-flasher
 
 ## Релиз
 
-`IDRYER_FLASHER_RELEASE=1` кладёт сборку в `firmware/idryer-pixel/prod/<плата>/v<версия>/`. Условия: ветка `main`, на HEAD тег `v<версия>`, нет незакоммиченных изменений, `idryer-core` на чистом `main`. Версия — `PIXEL_FW_VERSION` в `platformio.ini`. Раскатка на устройства — кампанией на странице `admin/firmware/rollout`.
+`IDRYER_FLASHER_RELEASE=1` кладёт сборку в `firmware/idryer-pixel/prod/<плата>/v<версия>/`. Условия: ветка `main`, на HEAD тег `v<версия>`, нет незакоммиченных изменений, `idryer-core` на чистом `main`. Версия — `VERSION_MAJOR`, `VERSION_MINOR`, `VERSION_PATCH` в `src/version.h`, как у остальных продуктов. Раскатка на устройства — кампанией на странице `admin/firmware/rollout`.
 
 Веб-установщик (`install.idryer.org`, манифест и `versions.json`) скрипт не трогает: Pixel в нём нет.
 

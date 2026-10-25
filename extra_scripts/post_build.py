@@ -4,6 +4,8 @@
 # После сборки: публикация прошивки во флешер — только по явному флагу.
 #   IDRYER_FLASHER_DEBUG=1    firmware/idryer-pixel/debug/<плата>/v<версия>-debug.<время>/
 #                             для отправки на одно устройство (admin/firmware/debug).
+#                             Суффикс «-debug.<время>» уходит и в прошивку (VERSION_SUFFIX
+#                             в src/version.h): устройство сообщает ту же версию, что у сборки.
 #   IDRYER_FLASHER_RELEASE=1  firmware/idryer-pixel/prod/<плата>/v<версия>/: ветка main,
 #                             тег v<версия> на HEAD, чистое дерево, idryer-core на чистом main.
 # Веб-установщик (манифест, versions.json) не трогается: Pixel в нём нет.
@@ -16,7 +18,7 @@ import subprocess
 import time
 from pathlib import Path
 
-Import("env")
+Import("env", "projenv")
 
 GREEN = "\033[92m"
 YELLOW = "\033[93m"
@@ -44,10 +46,20 @@ def _board_name():
 
 
 def _version():
-    for d in env.get("CPPDEFINES", []):
-        if isinstance(d, (tuple, list)) and len(d) == 2 and d[0] == "PIXEL_FW_VERSION":
-            return str(d[1]).replace("\\", "").strip('"')
-    return "0.0.0"
+    """M.m.p из src/version.h — как у остальных продуктов."""
+    try:
+        txt = (_proj_dir / "src" / "version.h").read_text(encoding="utf-8")
+    except Exception:
+        return "0.0.0"
+    parts = [re.search(rf"#\s*define\s+VERSION_{k}\s+(\d+)", txt) for k in ("MAJOR", "MINOR", "PATCH")]
+    return ".".join(m.group(1) for m in parts) if all(parts) else "0.0.0"
+
+
+# Отладочная сборка: суффикс один на сборку — и в прошивке, и в имени папки.
+_SUFFIX = ""
+if _flag("IDRYER_FLASHER_DEBUG") and not _flag("IDRYER_FLASHER_RELEASE"):
+    _SUFFIX = f"-debug.{time.strftime('%Y%m%d%H%M')}"
+    projenv.Append(CPPDEFINES=[("VERSION_SUFFIX", env.StringifyMacro(_SUFFIX))])
 
 
 def _git(cwd, *args):
@@ -99,7 +111,7 @@ def publish(source, target, env):
         return
 
     slot = "debug" if debug else "prod"
-    folder = f"v{version}-debug.{time.strftime('%Y%m%d%H%M')}" if debug else f"v{version}"
+    folder = f"v{version}{_SUFFIX}"
     dest = Path(root) / "firmware" / PRODUCT_NAME / slot / _board_name() / folder
     dest.mkdir(parents=True, exist_ok=True)
     for src in (_build_dir / "firmware.bin", _build_dir / "bootloader.bin",
