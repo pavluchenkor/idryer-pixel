@@ -7,4 +7,6 @@
 // Собирается только с -DPIXEL_PRINTER_PROBE=1.
 namespace printer_probe {
 void begin();
+// Постоянные соединения пробы (Bambu). Вызывать из loop().
+void loop();
 }

@@ -573,6 +573,9 @@ void loop() {
   }
 #endif
   s_link.loop();
+#ifdef PIXEL_PRINTER_PROBE
+  printer_probe::loop();
+#endif
   settings::loop();
   // Во время OTA ленту не запрашиваем: ядро отклоняет команды и шлёт предупреждения.
   if (!s_otaActive) {

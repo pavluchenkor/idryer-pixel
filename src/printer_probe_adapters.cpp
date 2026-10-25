@@ -33,7 +33,13 @@ const Target kTargets[] = {
     {Kind::PrusaLink, "192.168.1.107", 8182, "maker", "pass1234", 1},
     {Kind::PrusaLink, "192.168.1.107", 8183, "maker", "pass1234", 1},
 };
-const int kTargetCount = sizeof(kTargets) / sizeof(kTargets[0]);
+#ifndef PROBE_HTTP_COUNT
+#define PROBE_HTTP_COUNT 99
+#endif
+// Число опрашиваемых целей из таблицы: PROBE_HTTP_COUNT, не больше её размера.
+const int kTargetCount = PROBE_HTTP_COUNT < (int)(sizeof(kTargets) / sizeof(kTargets[0]))
+                             ? PROBE_HTTP_COUNT
+                             : (int)(sizeof(kTargets) / sizeof(kTargets[0]));
 
 namespace {
 
