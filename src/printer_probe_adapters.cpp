@@ -25,11 +25,13 @@ const Target kTargets[] = {
     {Kind::Moonraker, "192.168.1.6", 7125, nullptr, nullptr, 1},
     {Kind::Moonraker, "192.168.1.37", 7125, nullptr, nullptr, 1},
     {Kind::FlashForge, "192.168.1.107", 8898, "SNMOMC9900728", "0e35a229", 1},
-    {Kind::PrusaLink, "192.168.1.107", 80, "maker", "pass1234", 1},
-    {Kind::CrealityWs, "192.168.1.107", 9999, nullptr, nullptr, 1},
-    {Kind::ElegooSdcp, "192.168.1.107", 3030, "48551d180103147000001c0000000000", nullptr, 1},
-    // CC2: не чаще одного запроса в 2 с.
-    {Kind::ElegooMqtt, "192.168.1.107", 1885, "CC2ABCD1234567890", "123456", 3},
+    {Kind::FlashForge, "192.168.1.107", 8902, "SNMOMC9900728", "0e35a229", 1},
+    {Kind::FlashForge, "192.168.1.107", 8904, "SNMOMC9900728", "0e35a229", 1},
+    {Kind::FlashForge, "192.168.1.107", 8906, "SNMOMC9900728", "0e35a229", 1},
+    {Kind::PrusaLink, "192.168.1.107", 8180, "maker", "pass1234", 1},
+    {Kind::PrusaLink, "192.168.1.107", 8181, "maker", "pass1234", 1},
+    {Kind::PrusaLink, "192.168.1.107", 8182, "maker", "pass1234", 1},
+    {Kind::PrusaLink, "192.168.1.107", 8183, "maker", "pass1234", 1},
 };
 const int kTargetCount = sizeof(kTargets) / sizeof(kTargets[0]);
 
@@ -39,7 +41,7 @@ constexpr uint32_t kTimeoutMs = 1500;
 
 char s_body[2048];        // тело ответа или кадр
 char s_authHeader[256];   // WWW-Authenticate из последнего ответа
-char s_nonce[40];         // nonce PrusaLink, живёт до 300 с
+char s_nonce[12][40];     // nonce PrusaLink у каждой цели, живёт до 300 с
 
 void setSummary(Result &r, const char *fmt, ...) {
   va_list ap;
@@ -364,28 +366,29 @@ void md5Hex(const char *s, char out[33]) {
 
 // PrusaLink: Digest без qop (RFC 2069), как в прошивке Buddy.
 bool fetchPrusaLink(const Target &t, Result &r) {
+  char *nonce = s_nonce[(&t - kTargets) % 12];
   static const char kPath[] = "/api/v1/status";
   static char realm[32] = "Printer API";
   int len = 0;
   int code = 0;
   for (int attempt = 0; attempt < 2; ++attempt) {
     char auth[300] = {};
-    if (s_nonce[0]) {
+    if (nonce[0]) {
       char ha1[33], ha2[33], resp[33], tmp[160];
       snprintf(tmp, sizeof(tmp), "%s:%s:%s", t.user, realm, t.secret);
       md5Hex(tmp, ha1);
       snprintf(tmp, sizeof(tmp), "GET:%s", kPath);
       md5Hex(tmp, ha2);
-      snprintf(tmp, sizeof(tmp), "%s:%s:%s", ha1, s_nonce, ha2);
+      snprintf(tmp, sizeof(tmp), "%s:%s:%s", ha1, nonce, ha2);
       md5Hex(tmp, resp);
       snprintf(auth, sizeof(auth),
                "Authorization: Digest username=\"%s\", realm=\"%s\", nonce=\"%s\", uri=\"%s\", response=\"%s\"\r\n",
-               t.user, realm, s_nonce, kPath, resp);
+               t.user, realm, nonce, kPath, resp);
     }
     code = httpRequest(t.host, t.port, "GET", kPath, auth[0] ? auth : nullptr, nullptr, len);
     if (code != 401) break;
     // Новый вызов: nonce устарел или ещё не получен.
-    if (!digestParam(s_authHeader, "nonce", s_nonce, sizeof(s_nonce))) break;
+    if (!digestParam(s_authHeader, "nonce", nonce, sizeof(s_nonce[0]))) break;
     digestParam(s_authHeader, "realm", realm, sizeof(realm));
   }
   r.bytes = len;

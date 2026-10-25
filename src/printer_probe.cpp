@@ -32,7 +32,7 @@ struct Stats {
   uint32_t bytesMax = 0;
 };
 
-constexpr int kMaxTargets = 8;
+constexpr int kMaxTargets = 12;
 Stats s_stats[kMaxTargets];
 
 unsigned heapFree() { return (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT); }
