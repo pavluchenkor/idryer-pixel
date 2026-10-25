@@ -36,6 +36,7 @@
 #include "assets.h"
 #include "feed.h"
 #include "printer_probe.h"
+#include "printers_seed.h"
 #include "qr_setup.h"
 #include "screens.h"
 #include "settings.h"
@@ -469,6 +470,8 @@ void setup() {
   WiFi.persistent(false);
 
   feed::begin(s_link);
+  // HTTP-принтеры в локальной сети: список и ключи — в NVS панели.
+  s_link.enableHttpPrinters(iDryer::PRINTERS_HTTP_MAX_PIXEL);
   s_link.begin();
   // Приём OTA. Новая прошивка помечает себя рабочей, иначе загрузчик её откатит.
   idryer::OtaReceiver::instance().begin(&s_link, iDryer::FIRMWARE_PRODUCT_IDRYER_PIXEL);
@@ -498,6 +501,9 @@ void setup() {
   xTaskCreatePinnedToCore(renderTask, "render", 5120, nullptr, 2, nullptr, 1);
 #ifdef PIXEL_PRINTER_PROBE
   printer_probe::begin();
+#endif
+#ifdef PIXEL_PRINTERS_SEED
+  printers_seed::apply(s_link);
 #endif
 }
 
@@ -575,6 +581,9 @@ void loop() {
   s_link.loop();
 #ifdef PIXEL_PRINTER_PROBE
   printer_probe::loop();
+#endif
+#ifdef PIXEL_PRINTERS_SEED
+  printers_seed::loop(s_link);
 #endif
   settings::loop();
   // Во время OTA ленту не запрашиваем: ядро отклоняет команды и шлёт предупреждения.
