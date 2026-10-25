@@ -15,7 +15,7 @@ constexpr char kPartPath[] = "/.part";
 constexpr uint32_t kReserveBytes = 64 * 1024;
 constexpr size_t kNameLen = 16;
 
-// Папка файлов одного вида: анимации (/gif, *.gif) или иконки (/ic, *.ic).
+// Папка файлов одного вида: анимации (/an, *.pxa) или иконки (/ic, *.ic).
 // Имена файлов — номера от портала; список номеров уходит порталу в запросе ленты.
 struct Store {
   const char *dir;
@@ -53,11 +53,11 @@ struct Store {
   }
 };
 
-char s_gifNames[kMaxFiles][kNameLen];
-char s_gifList[200] = "";
+char s_animNames[kMaxFiles][kNameLen];
+char s_animList[200] = "";
 char s_iconNames[kMaxIcons][kNameLen];
 char s_iconList[400] = "";
-Store s_gifs{"/gif", ".gif", kMaxFiles, s_gifNames, s_gifList, sizeof(s_gifList), 0};
+Store s_anims{"/an", ".pxa", kMaxFiles, s_animNames, s_animList, sizeof(s_animList), 0};
 Store s_icons{"/ic", ".ic", kMaxIcons, s_iconNames, s_iconList, sizeof(s_iconList), 0};
 
 File s_part;
@@ -140,12 +140,25 @@ void begin(iDryer::Link &link) {
   // Раздел в таблице называется littlefs; без имени LittleFS ищет «spiffs».
   s_mounted = LittleFS.begin(true, "/littlefs", 4, "littlefs");
   if (s_mounted) {
-    LittleFS.mkdir(s_gifs.dir);
+    LittleFS.mkdir(s_anims.dir);
     LittleFS.mkdir(s_icons.dir);
     // Недописанный файл от прерванной передачи (и прежнее место временного файла).
     LittleFS.remove(kPartPath);
     LittleFS.remove("/gif/.part");
-    s_gifs.rescan();
+    // Анимации GIF прежних прошивок: теперь .pxa, портал пришлёт заново.
+    // Имена собираются до удаления: обход папки, из которой удаляют, ненадёжен.
+    for (bool more = LittleFS.exists("/gif"); more;) {
+      char old[kMaxFiles][48];
+      int n = 0;
+      File d = LittleFS.open("/gif");
+      for (File f = d.openNextFile(); f && n < kMaxFiles; f = d.openNextFile())
+        snprintf(old[n++], sizeof(old[0]), "/gif/%s", f.name());
+      d.close();
+      for (int i = 0; i < n; ++i) LittleFS.remove(old[i]);
+      more = n == kMaxFiles;
+    }
+    LittleFS.rmdir("/gif");
+    s_anims.rescan();
     s_icons.rescan();
     // Экраны из конструктора раньше хранились файлом; теперь приходят с лентой.
     LittleFS.remove("/layout.json");
@@ -155,7 +168,7 @@ void begin(iDryer::Link &link) {
 
   idryer::PipeReceiver &pipe = idryer::PipeReceiver::instance();
   pipe.begin(&link);
-  pipe.addSink("gif", {sinkBegin, sinkWrite, sinkEnd, &s_gifs});
+  pipe.addSink("anim", {sinkBegin, sinkWrite, sinkEnd, &s_anims});
   pipe.addSink("icon", {sinkBegin, sinkWrite, sinkEnd, &s_icons});
 }
 
@@ -165,15 +178,15 @@ void onDelete(JsonObjectConst args) {
   if (!s_mounted) return;
   const char *name = args["name"] | "";
   // Без имени — все файлы обоих видов; с именем — по расширению.
-  if (!*name || s_gifs.owns(name)) removeIn(s_gifs, name);
+  if (!*name || s_anims.owns(name)) removeIn(s_anims, name);
   if (!*name || s_icons.owns(name)) removeIn(s_icons, name);
 }
 
-int count() { return s_gifs.count; }
+int count() { return s_anims.count; }
 
-const char *list() { return s_gifs.list; }
+const char *list() { return s_anims.list; }
 
-const char *pathOf(const char *id) { return pathIn(s_gifs, id); }
+const char *pathOf(const char *id) { return pathIn(s_anims, id); }
 
 const char *iconList() { return s_icons.list; }
 

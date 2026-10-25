@@ -24,7 +24,7 @@
 
 #include <pixel_board.h>
 #include <pixelkit.h>
-#include <pixelkit_gif.h>
+#include <pixelkit_anim.h>
 #include <pixelkit_transition.h>
 
 #include <BusyBold10.h>
@@ -97,44 +97,44 @@ struct Shown {
   int page = 0;            // номер экрана элемента
   bool operator!=(const Shown &o) const { return item != o.item || generation != o.generation || page != o.page; }
 };
-// Фон экрана — анимация. Проигрыватель (около 31 КБ) живёт в куче, только пока
+// Фон экрана — анимация. Проигрыватель (около 5 КБ) живёт в куче, только пока
 // экран с анимацией на панели. Не хватило памяти или нет файла — фон чёрный.
-pk::GifPlayer *gifPlayer = nullptr;
-char gifName[32] = ""; // какой фон сейчас выбран (открыт или ещё ждёт файла)
-uint32_t gifRetryMs = 0; // файла нет — когда проверить снова
+pk::AnimPlayer *animPlayer = nullptr;
+char animName[32] = ""; // какой фон сейчас выбран (открыт или ещё ждёт файла)
+uint32_t animRetryMs = 0; // файла нет — когда проверить снова
 
-void closeGif() {
-  if (gifPlayer) {
-    gifPlayer->close();
-    delete gifPlayer;
-    gifPlayer = nullptr;
+void closeAnim() {
+  if (animPlayer) {
+    animPlayer->close();
+    delete animPlayer;
+    animPlayer = nullptr;
   }
-  gifName[0] = 0;
+  animName[0] = 0;
 }
 
 // Открыть анимацию экрана (фон или ячейка), если она сменилась. Файла ещё нет
 // (портал его доставляет) — проверка раз в 5 с, пока экран на панели.
 void useAnimation(const char *name, uint32_t now) {
-  const bool same = strcmp(name, gifName) == 0;
-  if (same && (gifPlayer || !*name || (int32_t)(now - gifRetryMs) < 0)) return;
-  closeGif();
+  const bool same = strcmp(name, animName) == 0;
+  if (same && (animPlayer || !*name || (int32_t)(now - animRetryMs) < 0)) return;
+  closeAnim();
   if (!*name) return;
-  strlcpy(gifName, name, sizeof(gifName));
+  strlcpy(animName, name, sizeof(animName));
   const char *path = assets::pathOf(name);
   if (!*path) {
     if (!same) HAL_LOG_WARN("FEED", "animation %s: no file yet", name);
-    gifRetryMs = now + 5000;
+    animRetryMs = now + 5000;
     return;
   }
-  gifPlayer = new (std::nothrow) pk::GifPlayer();
-  if (gifPlayer && gifPlayer->open(path)) {
+  animPlayer = new (std::nothrow) pk::AnimPlayer();
+  if (animPlayer && animPlayer->open(path)) {
     HAL_LOG_INFO("FEED", "animation %s", name);
     return;
   }
   HAL_LOG_WARN("FEED", "animation %s: no memory or bad file", name);
-  delete gifPlayer;
-  gifPlayer = nullptr;
-  gifRetryMs = now + 5000;
+  delete animPlayer;
+  animPlayer = nullptr;
+  animRetryMs = now + 5000;
 }
 Shown shown;
 uint32_t pageSinceMs = 0;
@@ -341,9 +341,9 @@ void renderTask(void *) {
       static uint32_t frameMaxUs = 0, frameLogMs = 0;
       const uint32_t t0 = micros();
       screens::drawBackdrop(canvas, feed::current(), shown.page, now);
-      if (gifPlayer) {
-        gifPlayer->update(now);
-        gifPlayer->drawAt(canvas, animBox.x, animBox.y);
+      if (animPlayer) {
+        animPlayer->update(now);
+        animPlayer->drawAt(canvas, animBox.x, animBox.y);
       }
       screens::draw(canvas, shown.page, feed::current(), now);
       screens::drawEffect(canvas, feed::current(), shown.page, now);

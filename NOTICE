@@ -38,7 +38,6 @@ distributed under its own license:
   ESP32-HUB75-MatrixPanel-DMA
                            MIT        https://github.com/mrcodetastic/ESP32-HUB75-MatrixPanel-DMA
   GFX_Lite                 BSD        https://github.com/mrcodetastic/GFX_Lite
-  AnimatedGIF              Apache-2.0 https://github.com/bitbank2/AnimatedGIF
   ArduinoJson              MIT        https://github.com/bblanchon/ArduinoJson
   PubSubClient             MIT        https://github.com/knolleary/pubsubclient
   espMqttClient            MIT        https://github.com/bertmelis/espMqttClient

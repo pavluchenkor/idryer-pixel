@@ -97,7 +97,7 @@ void loop(uint32_t now) {
   StaticJsonDocument<384> doc;
   doc["after"] = after;
   doc["points"] = kGraphPoints;
-  doc["gl"] = assets::list();
+  doc["al"] = assets::list();
   doc["il"] = assets::iconList();
   // QoS 0: запрос повторяемый, подтверждение брокера не нужно — при плохой связи
   // он не копится в памяти клиента MQTT в ожидании PUBACK.
