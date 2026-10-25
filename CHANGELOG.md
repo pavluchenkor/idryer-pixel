@@ -33,4 +33,4 @@
 - **Sound.** MAX98357A amplifier over I2S. Device error and mode change sounds — WAV files in LittleFS, startup sound with rings. Volume and volume limit in the menu, volume slider on the card, identify button.
 - **Over-the-air update.** Firmware is received from the portal; during the update the panel shows UPDATE, the feed and animations stop.
 - **Memory.** FreeRTOS, heap, ring buffer and RMT code moved to flash, task stacks sized by measurement: 84 KB free at runtime instead of 55 KB.
-- **.pxa animations.** The portal converts a GIF to the .pxa format once; the panel plays it without a GIF decoder: about 5 KB of memory per playback instead of 38 KB. The AnimatedGIF library is removed.
+- **.pxa animations.** The portal converts a GIF to the .pxa format once; the panel plays it without a GIF decoder: about 10 KB of memory per playback instead of 38 KB. The AnimatedGIF library is removed.
