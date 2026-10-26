@@ -195,7 +195,7 @@ bool parse(const char *text, Screen &out) {
     if (*p == ';') ++p;
   }
   // Экран из одной анимации — без ячеек.
-  return out.cellCount > 0 || out.bg[0];
+  return out.cellCount > 0 || out.bg[0] || out.backdrop[0];
 }
 
 Box boxOf(const Cell &cell, uint8_t rows) {
