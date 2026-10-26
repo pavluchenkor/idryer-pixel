@@ -265,6 +265,8 @@ void applyDisplaySettings() {
   const uint8_t brightness = d.on ? d.brightnessPct : 0;
   panelSetBrightnessPercent(display, brightness);
   gammaTable.generateForBrightness(brightness);
+  HAL_LOG_INFO("DISP", "on=%d menu=%u%% psu=%uW -> %u%% raw=%u/255 (max %u%%) gamma=%.2f", d.on, d.menuPct,
+               d.psuWatts, brightness, panelBrightnessRaw(brightness), PIXEL_BRIGHTNESS_MAX_PCT, gammaTable.gamma);
 }
 
 // Кольцо на каждую ноту мотива: доходит до углов за время ноты, цвет по ступени.

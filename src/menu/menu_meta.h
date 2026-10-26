@@ -80,7 +80,7 @@ static const MenuMeta g_menu_meta[MENU_META_COUNT] = {
     // [5] page_sec
     { 5, { "СМЕНА ЭКРАНА", "SCREEN TIME" }, { "сек", "sec" },
       META_VALUE, 1, -1, 0,
-      META_VT_U16, 15.0f, 120.0f, 5.0f, META_SCOPE_GLOBAL,
+      META_VT_U16, 5.0f, 120.0f, 5.0f, META_SCOPE_GLOBAL,
       nullptr, nullptr },
     // [6] sound
     { 6, { "ЗВУК", "SOUND" }, { nullptr, nullptr },

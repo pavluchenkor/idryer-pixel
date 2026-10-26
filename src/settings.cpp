@@ -84,7 +84,7 @@ void onSet(JsonObjectConst data) {
     menu_apply_by_bind("psu_w", (float)val);
     break;
   case MENU_PAGE_SEC:
-    if (val < 15 || val > 120) return;
+    if (val < g_menu_meta[MENU_PAGE_SEC].min_val || val > g_menu_meta[MENU_PAGE_SEC].max_val) return;
     menu_apply_by_bind("page_sec", (float)val);
     break;
   case MENU_VOLUME:
@@ -173,11 +173,12 @@ bool handleInvoke(const char *action) {
 
 Display display() {
   const uint8_t cap = brightnessCapPct(menu.psu_w);
-  return {menu.display_on, menu.brightness < cap ? menu.brightness : cap};
+  return {menu.display_on, menu.brightness < cap ? menu.brightness : cap, menu.brightness, menu.psu_w};
 }
 
 uint32_t pageMs() {
-  const uint16_t seconds = menu.page_sec < 15 ? 15 : menu.page_sec;
+  const uint16_t minSec = (uint16_t)g_menu_meta[MENU_PAGE_SEC].min_val;
+  const uint16_t seconds = menu.page_sec < minSec ? minSec : menu.page_sec;
   return (uint32_t)seconds * 1000;
 }
 

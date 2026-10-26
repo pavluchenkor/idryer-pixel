@@ -16,6 +16,8 @@ namespace settings {
 struct Display {
   bool on;                // индикация включена
   uint8_t brightnessPct;  // яркость по шкале 0…100 %, уже с учётом блока питания
+  uint8_t menuPct;        // яркость в меню, до ограничения по блоку питания
+  uint16_t psuWatts;      // мощность блока питания из меню
 };
 
 // Загрузить меню из NVS и подключить команды get_config / set к ядру.

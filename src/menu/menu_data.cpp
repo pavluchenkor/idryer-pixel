@@ -40,7 +40,7 @@ const MenuItem g_menu[MENU__COUNT] = {
   [5] = {
     MENU_PAGE_SEC, { "СМЕНА ЭКРАНА", "SCREEN TIME" }, { "сек", "sec" },
     MN_VALUE, 1, -1, 0,
-    { { NULL }, { VT_U16, (void*)&menu.page_sec, 15, 120, 5, nullptr, false } },
+    { { NULL }, { VT_U16, (void*)&menu.page_sec, 5, 120, 5, nullptr, false } },
     -1, 0
   },
   [6] = {
