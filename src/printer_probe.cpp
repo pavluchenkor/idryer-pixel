@@ -22,7 +22,14 @@
 #ifndef PROBE_BAMBU_COUNT
 #define PROBE_BAMBU_COUNT 0
 #endif
-#if PROBE_BAMBU_COUNT > 0
+// Опрос Bambu по очереди: подключиться, pushall, дождаться отчёта, отключиться.
+#ifndef PROBE_BAMBU_ROUND
+#define PROBE_BAMBU_ROUND 0
+#endif
+#ifndef PROBE_BAMBU_BUF
+#define PROBE_BAMBU_BUF 4096
+#endif
+#if PROBE_BAMBU_COUNT > 0 || PROBE_BAMBU_ROUND > 0
 #include <ArduinoJson.h>
 #include <PubSubClient.h>
 #include <WiFiClientSecure.h>
@@ -31,14 +38,26 @@
 namespace printer_probe {
 namespace {
 
+#if PROBE_BAMBU_COUNT > 0 || PROBE_BAMBU_ROUND > 0
+constexpr char kBambuHost[] = "192.168.1.107";
+constexpr char kBambuCode[] = "12345678";
+#endif
+
+#if PROBE_BAMBU_ROUND > 0
+struct RoundStats {
+  uint32_t polls = 0, fails = 0, noReport = 0;
+  uint32_t peakMax = 0, connMsMax = 0, connMsSum = 0, reportMsMax = 0, reportMsSum = 0, bytesMax = 0;
+};
+RoundStats s_round;
+volatile bool s_gotReport = false;
+volatile uint32_t s_reportBytes = 0;
+#endif
+
 #if PROBE_BAMBU_COUNT > 0
 // Bambu: постоянные TLS-соединения MQTT, как BambuClient ядра — PubSubClient
 // с буфером 4 КБ, отчёт разбирается в DynamicJsonDocument 4 КБ. Эмулятор —
 // fake_bambu (iHeater-link/tools), серийные номера FAKE_BAMBU_001…; хост и код
 // доступа у всех одни. Обслуживается из loop(): рукопожатию TLS нужен стек loopTask.
-constexpr char kBambuHost[] = "192.168.1.107";
-constexpr char kBambuCode[] = "12345678";
-
 struct Bambu {
   WiFiClientSecure tls;
   PubSubClient mqtt{tls};
@@ -118,6 +137,16 @@ void summary() {
                  (unsigned long)b->bytes, (unsigned long)b->parseFail);
   }
 #endif
+#if PROBE_BAMBU_ROUND > 0
+  if (s_round.polls) {
+    const uint32_t okPolls = s_round.polls - s_round.fails - s_round.noReport;
+    HAL_LOG_INFO("PRNSUM", "bambu round: polls=%lu fail=%lu noreport=%lu peak max=%lu conn avg=%lu max=%lu report avg=%lu max=%lu bytes max=%lu",
+                 (unsigned long)s_round.polls, (unsigned long)s_round.fails, (unsigned long)s_round.noReport,
+                 (unsigned long)s_round.peakMax, (unsigned long)(s_round.connMsSum / s_round.polls),
+                 (unsigned long)s_round.connMsMax, (unsigned long)(okPolls ? s_round.reportMsSum / okPolls : 0),
+                 (unsigned long)s_round.reportMsMax, (unsigned long)s_round.bytesMax);
+  }
+#endif
   HAL_LOG_INFO("PRNSUM", "heap free=%u largest=%u min=%u", heapFree(), heapLargest(),
                (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_DEFAULT));
 }
@@ -150,6 +179,101 @@ void bambuStep(int i) {
   HAL_LOG_INFO("PRNB", "bambu %s connect %s %lums | before=%u peak=%u after=%u largest=%u", b.serial,
                ok ? "ok" : "FAIL", (unsigned long)(millis() - t0), before,
                monitoring && before > localMin ? before - localMin : 0, heapFree(), heapLargest());
+}
+#endif
+
+#if PROBE_BAMBU_ROUND > 0
+// Один принтер за раз. Буфер MQTT — PROBE_BAMBU_BUF: отчёт больше буфера
+// PubSubClient отбрасывает.
+
+void bambuRoundTask(void *) {
+  // Как в рабочей прошивке: сначала соединение с порталом, потом принтеры.
+  while (millis() < 20000 || WiFi.status() != WL_CONNECTED) vTaskDelay(pdMS_TO_TICKS(500));
+  for (uint32_t cycle = 1;; ++cycle) {
+    const uint32_t cycleStart = millis();
+    uint32_t ok = 0;
+    unsigned cycleMinFree = heapFree();
+    for (int i = 0; i < PROBE_BAMBU_ROUND; ++i) {
+      if (WiFi.status() != WL_CONNECTED) break;
+      char serial[20], topic[48], cid[24];
+      snprintf(serial, sizeof(serial), "FAKE_BAMBU_%03d", i + 1);
+      snprintf(cid, sizeof(cid), "probe-round-%d", i);
+      const unsigned before = heapFree();
+      const bool monitoring = heap_caps_monitor_local_minimum_free_size_start() == ESP_OK;
+      const uint32_t t0 = millis();
+      uint32_t connMs = 0, reportMs = 0;
+      bool connected = false;
+      s_gotReport = false;
+      s_reportBytes = 0;
+      {
+        WiFiClientSecure tls;
+        tls.setInsecure();
+        PubSubClient mqtt(tls);
+        mqtt.setServer(kBambuHost, 8883);
+        mqtt.setBufferSize(PROBE_BAMBU_BUF);
+        mqtt.setCallback([](char *, uint8_t *payload, unsigned int length) {
+          if (s_gotReport) return;
+          // Фильтр: только поля, которые нужны мосту — документ не растёт с отчётом.
+          StaticJsonDocument<256> filter;
+          JsonObject f = filter.createNestedObject("print");
+          for (const char *k : {"gcode_state", "mc_percent", "mc_remaining_time", "nozzle_temper",
+                                "nozzle_target_temper", "bed_temper", "bed_target_temper", "chamber_temper",
+                                "subtask_name", "print_error"}) {
+            f[k] = true;
+          }
+          DynamicJsonDocument doc(1024);
+          if (!deserializeJson(doc, payload, length, DeserializationOption::Filter(filter)) &&
+              doc["print"]["gcode_state"].is<const char *>()) {
+            s_reportBytes = length;
+            s_gotReport = true;
+          }
+        });
+        connected = mqtt.connect(cid, "bblp", kBambuCode);
+        connMs = millis() - t0;
+        if (!connected) {
+          char err[96] = "";
+          const int code = tls.lastError(err, sizeof(err));
+          HAL_LOG_WARN("PRNR", "%s: tls %d %s, mqtt state %d", serial, code, err, mqtt.state());
+        }
+        if (connected) {
+          snprintf(topic, sizeof(topic), "device/%s/report", serial);
+          mqtt.subscribe(topic);
+          snprintf(topic, sizeof(topic), "device/%s/request", serial);
+          mqtt.publish(topic, "{\"pushing\":{\"sequence_id\":\"0\",\"command\":\"pushall\"}}");
+          const uint32_t t1 = millis();
+          while (!s_gotReport && millis() - t1 < 5000 && mqtt.connected()) {
+            mqtt.loop();
+            vTaskDelay(pdMS_TO_TICKS(5));
+          }
+          reportMs = millis() - t1;
+          mqtt.disconnect();
+        }
+        tls.stop();
+      }
+      const unsigned localMin = (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_DEFAULT);
+      if (monitoring) heap_caps_monitor_local_minimum_free_size_stop();
+      const unsigned peak = monitoring && before > localMin ? before - localMin : 0;
+      if (localMin < cycleMinFree) cycleMinFree = localMin;
+      s_round.polls++;
+      if (!connected) s_round.fails++;
+      else if (!s_gotReport) s_round.noReport++;
+      else ok++;
+      if (peak > s_round.peakMax) s_round.peakMax = peak;
+      s_round.connMsSum += connMs;
+      if (connMs > s_round.connMsMax) s_round.connMsMax = connMs;
+      if (s_gotReport) {
+        s_round.reportMsSum += reportMs;
+        if (reportMs > s_round.reportMsMax) s_round.reportMsMax = reportMs;
+        if (s_reportBytes > s_round.bytesMax) s_round.bytesMax = s_reportBytes;
+      }
+      HAL_LOG_DEBUG("PRNR", "%s %s conn=%lums report=%lums %luB | before=%u peak=%u after=%u largest=%u",
+                    serial, !connected ? "FAIL" : s_gotReport ? "ok" : "NOREPORT", (unsigned long)connMs,
+                    (unsigned long)reportMs, (unsigned long)s_reportBytes, before, peak, heapFree(), heapLargest());
+    }
+    HAL_LOG_INFO("PRNR", "cycle %lu: %lu/%d ok, %lums | min free in cycle=%u largest=%u",
+                 (unsigned long)cycle, (unsigned long)ok, PROBE_BAMBU_ROUND, (unsigned long)(millis() - cycleStart),
+                 cycleMinFree, heapLargest());
+  }
 }
 #endif
 
@@ -191,6 +315,9 @@ void begin() {
   }
 #endif
   if (kTargetCount > 0) xTaskCreatePinnedToCore(task, "prnprobe", 6144, nullptr, 1, nullptr, 0);
+#if PROBE_BAMBU_ROUND > 0
+  xTaskCreatePinnedToCore(bambuRoundTask, "bamburound", 8192, nullptr, 1, nullptr, 0);
+#endif
 }
 
 void loop() {
