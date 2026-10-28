@@ -58,7 +58,8 @@ void publishDelta(uint16_t id) {
   if (len) s_link->devicePublisher()->publishConfigDelta(buf, len);
 }
 
-// Команда set: {id, val} или {bind, val}.
+// Команда set: {id, val} или {bind, val}. Значение вне границ не применяется,
+// но в config/delta уходит текущее — поле портала возвращается к нему.
 void onSet(JsonObjectConst data) {
   int id = data["id"] | -1;
   if (id < 0 && data["bind"].is<const char *>()) {
@@ -69,30 +70,31 @@ void onSet(JsonObjectConst data) {
   if (data["val"].is<bool>()) val = data["val"].as<bool>() ? 1 : 0;
   else if (data["val"].is<int>()) val = data["val"].as<int>();
   else if (data["val"].is<float>()) val = (int)data["val"].as<float>();
-  if (val < 0) return;
+  const auto reject = [&] { publishDelta((uint16_t)id); };
+  if (val < 0) return reject();
 
   switch (id) {
   case MENU_DISPLAY_ON:
     menu_apply_by_bind("display_on", val ? 1.0f : 0.0f);
     break;
   case MENU_BRIGHTNESS:
-    if (val > 100) return;
+    if (val > 100) return reject();
     menu_apply_by_bind("brightness", (float)val);
     break;
   case MENU_PSU_W:
-    if (val < 5 || val > 100) return;
+    if (val < 5 || val > 100) return reject();
     menu_apply_by_bind("psu_w", (float)val);
     break;
   case MENU_PAGE_SEC:
-    if (val < g_menu_meta[MENU_PAGE_SEC].min_val || val > g_menu_meta[MENU_PAGE_SEC].max_val) return;
+    if (val < g_menu_meta[MENU_PAGE_SEC].min_val || val > g_menu_meta[MENU_PAGE_SEC].max_val) return reject();
     menu_apply_by_bind("page_sec", (float)val);
     break;
   case MENU_VOLUME:
-    if (val > 100) return;
+    if (val > 100) return reject();
     menu_apply_by_bind("volume", (float)val);
     break;
   case MENU_VOLUME_LIMIT:
-    if (val < 10 || val > 100) return;
+    if (val < 10 || val > 100) return reject();
     menu_apply_by_bind("volume_limit", (float)val);
     break;
   case MENU_IGNORE_EXTERNAL_CMD:
