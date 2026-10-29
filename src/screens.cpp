@@ -755,6 +755,160 @@ bool builtinAvailable(Page page, const feed::Item &item) {
   default: return true;
   }
 }
+
+// ── Принтер моста ────────────────────────────────────────────────────────────
+// Один экран, вид — по состоянию: печать и пауза — прогресс крупно; ожидание,
+// завершение и отмена — температура сопла крупно; нет связи — приглушённо.
+// Подписи температур: E сопло, HB стол, CH камера.
+
+constexpr Rgb kDoneTop = {48, 180, 80}, kDoneBottom = {14, 70, 28};
+constexpr Rgb kPauseTop = {72, 72, 74}, kPauseBottom = {44, 44, 46};
+constexpr Rgb kDarkTop = {40, 40, 44}, kDarkBottom = {18, 18, 20};
+
+// Подпись мелко и число жирно одной строкой, по центру ячейки; низ подписи —
+// по низу числа, как в обычном наборе.
+void printerTemp(pk::Canvas &c, int x, int y, int w, const char *label, float value, Rgb color) {
+  char num[8];
+  if (isnan(value)) strlcpy(num, "--", sizeof(num));
+  else snprintf(num, sizeof(num), "%d", (int)lroundf(value));
+  const pk::TextBounds lb = pk::measureText(&BusyRegular5, label);
+  const pk::TextBounds vb = pk::measureText(&BusyBold7, num);
+  // Общая базовая линия — по цифрам: прочерк ниже цифр ростом, по нему не выравниваем.
+  const pk::TextBounds digit = pk::measureText(&BusyBold7, "0");
+  const int baseline = y + (10 - digit.height) / 2 - digit.top;
+  const int left = x + (w - (lb.width + 1 + vb.width)) / 2;
+  pk::drawText(c, &BusyRegular5, left, baseline + lb.top, label, kGrey, 255, kTextShadow);
+  pk::drawText(c, &BusyBold7, left + lb.width + 1, baseline + vb.top, num, isnan(value) ? kOff : color, 255, kTextShadow);
+}
+
+void printerStatus(pk::Canvas &c, const char *label, Rgb top, Rgb bottom, bool lit) {
+  pk::PlateStyle plate;
+  plate.radius = 3;
+  plate.fill = pk::Paint::gradient(top, bottom, pk::Dir::Vertical);
+  pk::drawPlate(c, 64, kRowY[2], 64, 10, plate);
+  textIn(c, &BusyBold7, 64, kRowY[2], 64, 10, label, lit ? kWhite : kDim);
+}
+
+// Плашка во всю высоту, как у температуры камеры: крупное число, справа
+// единица и подпись; progress 0…1 — полоса по нижней кромке, меньше нуля — нет.
+void bigPlate(pk::Canvas &c, Rgb top, Rgb bottom, const char *num, const char *unit, const char *sub,
+              float progress, bool shine, uint32_t now) {
+  constexpr int w = 63, h = 32;
+  pk::PlateStyle plate;
+  plate.radius = 5;
+  plate.fill = pk::Paint::gradient(top, bottom, pk::Dir::Vertical);
+  plate.bevel = 40;
+  pk::drawPlate(c, 0, 0, w, h, plate);
+  if (shine) {
+    pk::Shine sh;
+    sh.pauseMs = 2600;
+    pk::drawShine(c, 0, 0, w, h, plate.radius, sh, now);
+  }
+  const bool strip = progress >= 0;
+  const pk::TextBounds b = pk::measureText(&BusyBold10, num, 2);
+  const int side = 13; // место под единицу и подпись справа от числа
+  const int left = (w - (b.width + side)) / 2;
+  const int y = (h - (strip ? 4 : 0) - b.height) / 2;
+  pk::drawText(c, &BusyBold10, left, y, num, kWhite, 255, kTextShadow, 2);
+  pk::drawText(c, &BusySuperscript7, left + b.width + 1, y, unit, kWhite, 170, kTextShadow);
+  if (sub) pk::drawText(c, &BusyRegular7, left + b.width + 1, y + b.height - 7, sub, kWhite, 170, kTextShadow);
+  if (!strip) return;
+  const int sw = w - 6;
+  for (int px = 0; px < sw; ++px)
+    for (int py = 0; py < 2; ++py) {
+      const bool filled = px < sw * progress;
+      c.blend(3 + px, h - 4 + py, filled ? kWhite : pk::kBlack, filled ? 230 : 90);
+    }
+}
+
+// Сколько принтер не отвечает: «5 min», «2 h», «3 d».
+void agoText(char *out, size_t cap, int32_t s) {
+  if (s < 0) strlcpy(out, "--", cap);
+  else if (s < 60) strlcpy(out, "<1 min", cap);
+  else if (s < 3600) snprintf(out, cap, "%ld min", (long)(s / 60));
+  else if (s < 86400) snprintf(out, cap, "%ld h", (long)(s / 3600));
+  else snprintf(out, cap, "%ld d", (long)(s / 86400));
+}
+
+// Верхняя строка: имя принтера, а во время печати по очереди с ним — название
+// задания. Длинное идёт бегущей строкой и показывается до конца.
+void printerTitle(pk::Canvas &c, const feed::Item &item, uint32_t now) {
+  constexpr int x = 66, w = 61;
+  constexpr uint32_t kNameMs = 4000;
+  const char *job = item.printer.job;
+  if (!*job) {
+    pk::drawTextBox(c, &BusyRegular7, x, 1, w, item.name, kDim, pk::Align::Right, now, 255, kTextShadow);
+    return;
+  }
+  // Как у drawTextBox: пауза 1,5 с на краях, 45 мс на точку.
+  const int overflow = max(0, pk::measureText(&BusyRegular7, job).width - w);
+  const uint32_t jobMs = overflow ? 3000 + overflow * 45 : kNameMs;
+  const uint32_t t = (now - item.receivedMs) % (kNameMs + jobMs);
+  if (t < kNameMs) pk::drawTextBox(c, &BusyRegular7, x, 1, w, item.name, kDim, pk::Align::Right, now, 255, kTextShadow);
+  else pk::drawTextBox(c, &BusyRegular7, x, 1, w, job, kDim, pk::Align::Right, t - kNameMs, 255, kTextShadow);
+}
+
+void screenPrinter(pk::Canvas &c, const feed::Item &item, uint32_t now) {
+  const feed::Printer &p = item.printer;
+  // Между пакетами время досчитывается на панели.
+  const int32_t since = (int32_t)((now - item.receivedMs) / 1000);
+  const char *mode = item.mode;
+  char num[8], str[12];
+  printerTitle(c, item, now);
+
+  if (strcmp(mode, "OFFLINE") == 0) {
+    pk::PlateStyle plate;
+    plate.radius = 5;
+    plate.fill = pk::Paint::gradient(kDarkTop, kDarkBottom, pk::Dir::Vertical);
+    plate.bevel = 20;
+    pk::drawPlate(c, 0, 0, 63, 32, plate);
+    if (const idryer::PixelIcon *icon = idryer::pixelIconOf("pr")) drawIcon(c, *icon, 23, 8, kGrey, 2);
+    agoText(str, sizeof(str), p.agoS < 0 ? -1 : p.agoS + since);
+    textIn(c, &BusyRegular7, 64, kRowY[1], 64, 10, str, kGrey);
+    printerStatus(c, "OFFLINE", kDarkTop, kDarkBottom, false);
+    return;
+  }
+
+  const bool printing = strcmp(mode, "PRINTING") == 0;
+  if (printing || strcmp(mode, "PAUSED") == 0) {
+    const int pct = p.progress < 0 ? -1 : min<int>(p.progress, 100);
+    if (pct >= 0) snprintf(num, sizeof(num), "%d", pct);
+    else strlcpy(num, "--", sizeof(num));
+    bigPlate(c, printing ? kHotTop : kPauseTop, printing ? kHotBottom : kPauseBottom, num, "%", nullptr,
+             pct >= 0 ? pct / 100.0f : 0, printing, now);
+    if (!printing) {
+      printerTemp(c, kColX[2], kRowY[1], 31, "E", p.e, kWhite);
+      printerTemp(c, kColX[3], kRowY[1], 32, "HB", p.hb, kWhite);
+      printerStatus(c, "PAUSED", kPauseTop, kPauseBottom, false);
+      return;
+    }
+    // Остаток: иконка часов и время.
+    const int32_t left = p.remainS < 0 ? -1 : max<int32_t>(0, p.remainS - since);
+    if (left >= 0) {
+      const int32_t mins = (left + 59) / 60;
+      snprintf(str, sizeof(str), "%ld:%02ld", (long)(mins / 60), (long)(mins % 60));
+    } else {
+      strlcpy(str, "--:--", sizeof(str));
+    }
+    const int tw = pk::measureText(&BusyBold7, str).width;
+    const int x = 64 + (64 - (9 + tw)) / 2;
+    if (const idryer::PixelIcon *icon = idryer::pixelIconOf("ck")) drawIcon(c, *icon, x, kRowY[1] + 1, kDim);
+    textIn(c, &BusyBold7, x + 9, kRowY[1], tw, 10, str, left >= 0 ? kWhite : kOff, pk::Align::Left);
+    printerTemp(c, kColX[2], kRowY[2], 31, "E", p.e, kOrange);
+    printerTemp(c, kColX[3], kRowY[2], 32, "HB", p.hb, kOrange);
+    return;
+  }
+
+  // Ожидание, завершение, отмена: температура сопла крупно.
+  if (isnan(p.e)) strlcpy(num, "--", sizeof(num));
+  else snprintf(num, sizeof(num), "%d", (int)lroundf(p.e));
+  bigPlate(c, kIdleTop, kIdleBottom, num, "C", "E", -1, false, now);
+  printerTemp(c, kColX[2], kRowY[1], 31, "HB", p.hb, kDim);
+  if (!isnan(p.ch)) printerTemp(c, kColX[3], kRowY[1], 32, "CH", p.ch, kDim);
+  if (strcmp(mode, "DONE") == 0) printerStatus(c, "DONE", kDoneTop, kDoneBottom, true);
+  else printerStatus(c, strcmp(mode, "CANCELLED") == 0 ? "CANCELLED" : strcmp(mode, "IDLE") == 0 ? "IDLE" : "--",
+                     kPauseTop, kPauseBottom, false);
+}
 } // namespace
 
 // Служебный экран ошибки: не настраивается и заменяет все экраны устройства.
@@ -770,11 +924,14 @@ void screenFault(pk::Canvas &c, const feed::Item &item, uint32_t now) {
   pk::drawRing(c, 0, 0, 128, 32, pk::Ring{}, now);
   if (const idryer::PixelIcon *icon = idryer::pixelIconOf("wn")) drawIcon(c, *icon, 3, 4, kWhite);
   pk::drawTextBox(c, &BusyRegular7, 14, 3, 112, item.name, kWhite, pk::Align::Left, now, 255, kTextShadow);
-  pk::drawTextBox(c, &BusyBold7, 3, 19, 122, item.error, kWhite, pk::Align::Left, now, 255, kTextShadow);
+  // У принтера текст ошибки Klipper — целиком.
+  pk::drawTextBox(c, &BusyBold7, 3, 19, 122, item.isPrinter ? item.printer.error : item.error, kWhite,
+                  pk::Align::Left, now, 255, kTextShadow);
 }
 
 int nextPage(const feed::Item &item, int from) {
   if (item.error[0]) return from < 0 ? 0 : -1;
+  if (item.isPrinter) return from < 0 ? 0 : -1;
   if (item.screenCount > 0) {
     for (int p = from + 1; p < item.screenCount; ++p)
       if (layoutAvailable(item.screens[p], item)) return p;
@@ -821,6 +978,10 @@ const char *animationOf(const feed::Item &item, int page, layout::Box &box) {
 void draw(pk::Canvas &canvas, int page, const feed::Item &item, uint32_t nowMs) {
   if (item.error[0]) {
     screenFault(canvas, item, nowMs);
+    return;
+  }
+  if (item.isPrinter) {
+    screenPrinter(canvas, item, nowMs);
     return;
   }
   if (item.screenCount > 0) {

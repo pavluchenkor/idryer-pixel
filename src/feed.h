@@ -62,6 +62,16 @@ struct Member {
   int32_t durationMin = -1; // заданная длительность
 };
 
+// Принтер моста (type PRINTER): только у элемента, участником своего экрана не бывает.
+struct Printer {
+  float e = NAN, et = NAN, hb = NAN, hbt = NAN, ch = NAN; // сопло, стол, камера и цели, °C
+  int16_t progress = -1;  // %
+  int32_t remainS = -1;   // осталось печатать на момент получения
+  int32_t agoS = -1;      // OFFLINE: секунд с последнего ответа на момент получения
+  char error[65] = "";    // текст ошибки Klipper целиком (в Member::error — начало)
+  char job[49] = "";      // название задания во время печати, ASCII
+};
+
 // Элемент кольца: первый участник — сам элемент, остальные — у своего экрана.
 struct Item : Member {
   bool valid = false;
@@ -70,6 +80,8 @@ struct Item : Member {
   // Пришёл без запроса (ev): у устройства сменился режим или пришло событие ошибки.
   bool outOfTurn = false;
   uint32_t receivedMs = 0;
+  bool isPrinter = false;
+  Printer printer;
   uint8_t memberCount = 1, membersReceived = 0;
   Member extra[kMaxMembers - 1];
   uint8_t graphsExpected = 0, graphsReceived = 0;

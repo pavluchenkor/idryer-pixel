@@ -138,6 +138,23 @@ void fillMember(Member &m, JsonObjectConst a) {
   m.durationMin = a["dur"] | -1;
 }
 
+// Значения принтера моста из сообщения display.item.
+void fillPrinter(Item &item, JsonObjectConst a) {
+  item.isPrinter = strcmp(item.type, "PRINTER") == 0;
+  if (!item.isPrinter) return;
+  Printer &p = item.printer;
+  p.e = a["e"] | NAN;
+  p.et = a["et"] | NAN;
+  p.hb = a["hb"] | NAN;
+  p.hbt = a["hbt"] | NAN;
+  p.ch = a["ch"] | NAN;
+  p.progress = a["pg"] | -1;
+  p.remainS = a["rm"] | -1;
+  p.agoS = a["ago"] | -1;
+  strlcpy(p.error, a["er"] | "", sizeof(p.error));
+  strlcpy(p.job, a["fn"] | "", sizeof(p.job));
+}
+
 // Пакет, к которому относится сообщение с этим курсором: следующий или, если
 // тот уже на экране, текущий.
 Item *itemOf(const char *cursor) {
@@ -174,6 +191,7 @@ void onItem(JsonObjectConst args) {
   Item &item = next();
   item = Item();
   fillMember(item, args);
+  fillPrinter(item, args);
   s_urgent = args["ev"] | false;
   item.outOfTurn = s_urgent;
   item.valid = true;
