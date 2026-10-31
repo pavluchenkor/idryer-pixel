@@ -59,7 +59,9 @@ void onItemShown(const feed::Item &item, uint32_t generation) {
   }
   // Ошибка у устройства снята: следующая такая же снова прозвучит.
   if (known) *known = {};
-  if (item.outOfTurn) {
+  // У принтера звучит только окончание печати: связь и прочие смены состояния
+  // бывают часто и звуком не отмечаются.
+  if (item.outOfTurn && (!item.isPrinter || strcmp(item.mode, "DONE") == 0)) {
     HAL_LOG_INFO("ALERT", "%s: mode %s", item.name, item.mode);
     sound::play(kSoundInfo);
   }
