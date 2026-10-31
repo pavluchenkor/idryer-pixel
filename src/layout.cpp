@@ -119,6 +119,13 @@ bool parse(const char *text, Screen &out) {
     }
     p += 5;
     if (oldTime) {
+    } else if (cell.kind == Kind::Value && *p == '.') {
+      // Поле-путь: номер значения в пакете элемента.
+      int n = 0;
+      for (++p; *p >= '0' && *p <= '9' && n < 100; ++p) n = n * 10 + (*p - '0');
+      if (n < 1 || n > kMaxSlots) return false;
+      cell.field = Field::Slot;
+      cell.slot = (uint8_t)n;
     } else if (cell.kind == Kind::Value || cell.kind == Kind::Chart) {
       cell.field = fieldOf(*p);
       if (cell.field == Field::None) return false;

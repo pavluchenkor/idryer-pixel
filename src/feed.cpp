@@ -155,6 +155,24 @@ void fillPrinter(Item &item, JsonObjectConst a) {
   strlcpy(p.job, a["fn"] | "", sizeof(p.job));
 }
 
+// Значения полей-путей v1…v12 из сообщения display.item.
+void fillSlots(Item &item, JsonObjectConst a) {
+  char key[4];
+  for (int i = 0; i < kMaxSlots; ++i) {
+    snprintf(key, sizeof(key), "v%d", i + 1);
+    JsonVariantConst v = a[key];
+    SlotValue &s = item.slots[i];
+    s = SlotValue();
+    if (v.is<const char *>()) {
+      s.has = s.isText = true;
+      strlcpy(s.text, v.as<const char *>(), sizeof(s.text));
+    } else if (v.is<float>()) {
+      s.has = true;
+      s.num = v.as<float>();
+    }
+  }
+}
+
 // Пакет, к которому относится сообщение с этим курсором: следующий или, если
 // тот уже на экране, текущий.
 Item *itemOf(const char *cursor) {
@@ -192,6 +210,7 @@ void onItem(JsonObjectConst args) {
   item = Item();
   fillMember(item, args);
   fillPrinter(item, args);
+  fillSlots(item, args);
   s_urgent = args["ev"] | false;
   item.outOfTurn = s_urgent;
   item.valid = true;

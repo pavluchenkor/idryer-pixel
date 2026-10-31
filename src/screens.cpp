@@ -674,6 +674,15 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char 
     }
     break;
   case Kind::Value: {
+    if (cell.field == Field::Slot) {
+      // Поле-путь: значение по номеру из пакета элемента, без подписи.
+      const feed::SlotValue &s = item.slots[cell.slot - 1];
+      char str[25] = "--";
+      if (s.has && s.isText) strlcpy(str, s.text, sizeof(str));
+      else if (s.has) snprintf(str, sizeof(str), "%d", (int)lroundf(s.num));
+      sizedText(c, b, str, hasFore && s.has ? fore : s.has ? kWhite : kOff, cell);
+      break;
+    }
     const FieldText f = fieldText(it, cell.field, v);
     sizedText(c, b, f.text, hasFore && f.has ? fore : f.color, cell, f.label);
     break;
@@ -931,7 +940,8 @@ void screenFault(pk::Canvas &c, const feed::Item &item, uint32_t now) {
 
 int nextPage(const feed::Item &item, int from) {
   if (item.error[0]) return from < 0 ? 0 : -1;
-  if (item.isPrinter) return from < 0 ? 0 : -1;
+  // Принтер без своих экранов — встроенный экран принтера.
+  if (item.isPrinter && item.screenCount == 0) return from < 0 ? 0 : -1;
   if (item.screenCount > 0) {
     for (int p = from + 1; p < item.screenCount; ++p)
       if (layoutAvailable(item.screens[p], item)) return p;
@@ -980,7 +990,7 @@ void draw(pk::Canvas &canvas, int page, const feed::Item &item, uint32_t nowMs) 
     screenFault(canvas, item, nowMs);
     return;
   }
-  if (item.isPrinter) {
+  if (item.isPrinter && item.screenCount == 0) {
     screenPrinter(canvas, item, nowMs);
     return;
   }

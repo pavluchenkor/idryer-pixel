@@ -74,10 +74,14 @@ constexpr int kMaxCells = 12;
 
 enum class Kind : uint8_t { Name, Mode, Temp, Value, Progress, Chart, Icon, Wifi, Anim, Text };
 
+// Значений полей-путей (V.N) в пакете элемента: столько их шлёт портал (v1…v12).
+constexpr int kMaxSlots = 12;
+
 enum class Field : uint8_t {
   None, Temp, Target, Hum, HeaterTemp, Power, Fan, Vent, Signal, Remain, Elapsed,
   Weight1, Weight2, Weight3, Weight4, WeightSum,
   Source, // значение внешнего источника (поле sv элемента)
+  Slot,   // поле-путь (V.N): значение v<N> из пакета элемента
 };
 
 struct Color { uint8_t r, g, b; };
@@ -91,6 +95,7 @@ struct Cell {
   uint8_t size;   // шрифт из утверждённого набора, 1…8; 0 — по ячейке
   int8_t label;   // подпись: 1 — показывать, 0 — скрыть, -1 — по ячейке
   uint8_t member; // участник своего экрана, с 0
+  uint8_t slot;   // поле-путь (Field::Slot): номер значения в пакете, 1…12
   uint8_t textAt; // текст (X): начало в Screen::text; 255 — нет
   uint8_t align;  // выравнивание текста: 0 — влево, 1 — по центру, 2 — вправо
   uint8_t depth;  // глубина маски яркости 0…9
