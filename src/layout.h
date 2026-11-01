@@ -75,7 +75,7 @@ constexpr int kMaxCells = 12;
 enum class Kind : uint8_t { Name, Mode, Temp, Value, Progress, Chart, Icon, Wifi, Anim, Text };
 
 // Значений полей-путей (V.N) в пакете элемента: столько их шлёт портал (v1…v12).
-constexpr int kMaxSlots = 12;
+constexpr int kMaxSlots = 16;
 
 enum class Field : uint8_t {
   None, Temp, Target, Hum, HeaterTemp, Power, Fan, Vent, Signal, Remain, Elapsed,

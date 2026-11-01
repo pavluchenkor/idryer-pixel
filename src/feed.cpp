@@ -5,6 +5,8 @@
 #include "assets.h"
 #include <hal/hal_types.h>
 
+#include <LittleFS.h>
+
 #include <esp_heap_caps.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -19,7 +21,7 @@ constexpr uint32_t kRetryMs = 5000;
 constexpr uint32_t kEmptyRetryMs = 15000;
 // Сколько ждать остальные сообщения пакета (графики, экраны, участники
 // группы), прежде чем показать его без них.
-constexpr uint32_t kPartsWaitMs = 1500;
+constexpr uint32_t kPartsWaitMs = 3000;
 
 iDryer::Link *s_link = nullptr;
 SemaphoreHandle_t s_mutex = nullptr;
@@ -52,6 +54,80 @@ bool ready(const Item &item, uint32_t now) {
                         (!item.screensExpected || item.screensReceived);
   return complete || now - item.receivedMs >= kPartsWaitMs;
 }
+
+// Кэш разметки: файл на элемент в LittleFS — первая строка хеш экранов, дальше
+// экраны по строке. Имя от хеша курсора. Хеш из пакета совпал — экраны берутся
+// из файла, иначе панель просит их у портала.
+constexpr char kCacheDir[] = "/lay";
+constexpr char kCachePart[] = "/lay/.part";
+constexpr int kCacheMax = 48;
+constexpr size_t kScreenCap = 720; // экран длиннее панель не принимает (предел сообщения)
+
+uint32_t fnv1a(const char *data, size_t length, uint32_t h = 0x811c9dc5u) {
+  for (size_t i = 0; i < length; ++i) h = (h ^ (uint8_t)data[i]) * 0x01000193u;
+  return h;
+}
+
+void cachePath(const char *cursor, char *out, size_t size) {
+  snprintf(out, size, "%s/%08x.lay", kCacheDir, (unsigned)fnv1a(cursor, strlen(cursor)));
+}
+
+// Экраны из файла в пакет. false — файла нет или хеш другой.
+bool loadCache(Item &item) {
+  char path[32];
+  cachePath(item.cursor, path, sizeof(path));
+  File f = LittleFS.open(path, "r");
+  if (!f) return false;
+  char line[kScreenCap + 1];
+  size_t n = f.readBytesUntil('\n', line, sizeof(line) - 1);
+  line[n] = 0;
+  if (strcmp(line, item.hash) != 0) return false;
+  item.screenCount = item.screensSeen = 0;
+  while (f.available() && item.screenCount < layout::kMaxScreens) {
+    n = f.readBytesUntil('\n', line, sizeof(line) - 1);
+    line[n] = 0;
+    if (layout::parse(line, item.screens[item.screenCount])) ++item.screenCount;
+    else HAL_LOG_WARN("FEED", "bad cached screen skipped: %.60s", line);
+  }
+  return true;
+}
+
+// Не больше kCacheMax файлов: переполнение — кэш сбрасывается целиком.
+void trimCache() {
+  File d = LittleFS.open(kCacheDir);
+  if (!d) return;
+  char names[kCacheMax][24];
+  int count = 0;
+  for (File f = d.openNextFile(); f; f = d.openNextFile()) {
+    if (count < kCacheMax) snprintf(names[count], sizeof(names[0]), "%s/%s", kCacheDir, f.name());
+    ++count;
+  }
+  d.close();
+  if (count < kCacheMax) return;
+  for (int i = 0; i < kCacheMax; ++i) LittleFS.remove(names[i]);
+}
+
+void saveCache(const char *cursor, const char *hash, const String &body) {
+  if (!LittleFS.exists(kCacheDir)) LittleFS.mkdir(kCacheDir);
+  char path[32];
+  cachePath(cursor, path, sizeof(path));
+  if (!LittleFS.exists(path)) trimCache();
+  LittleFS.remove(kCachePart);
+  File f = LittleFS.open(kCachePart, "w");
+  if (!f) return;
+  const bool ok = f.print(hash) == strlen(hash) && f.print('\n') == 1 &&
+                  f.write((const uint8_t *)body.c_str(), body.length()) == body.length();
+  f.close();
+  if (ok) {
+    LittleFS.remove(path);
+    if (LittleFS.rename(kCachePart, path)) return;
+  }
+  LittleFS.remove(kCachePart);
+}
+
+// Экраны, принимаемые порциями: строки через перевод строки — как в хеше.
+String s_rawScreens;
+char s_rawCursor[48] = "";
 
 GraphKind graphKind(const char *key) {
   if (strcmp(key, "t") == 0) return GraphTemp;
@@ -86,6 +162,26 @@ void loop(uint32_t now) {
   const uint32_t base = s_ringEmpty ? kEmptyRetryMs : kRetryMs;
   const uint32_t retry = s_unanswered ? min<uint32_t>(base << min<uint8_t>(s_unanswered, 4), 60000) : base;
   unlock();
+
+  // Экранов элемента нет в кэше — просим их у портала, один раз на пакет.
+  char wantScreens[sizeof(Item::cursor)] = "";
+  lock();
+  for (Item *item : {&next(), &cur()}) {
+    if (item->valid && item->screensExpected && !item->screensReceived && !item->screensRequested) {
+      item->screensRequested = true;
+      strlcpy(wantScreens, item->cursor, sizeof(wantScreens));
+      break;
+    }
+  }
+  unlock();
+  if (*wantScreens && heap_caps_get_free_size(MALLOC_CAP_DEFAULT) >= kRequestMinFree) {
+    StaticJsonDocument<384> doc;
+    doc["sc"] = wantScreens;
+    doc["points"] = kGraphPoints;
+    doc["al"] = assets::list();
+    doc["il"] = assets::iconList();
+    s_link->mqttClient()->publishProduct("display/request", doc, 1);
+  }
 
   if (!need || (s_everRequested && now - s_lastRequestMs < retry)) return;
   s_lastRequestMs = now;
@@ -221,26 +317,50 @@ void onItem(JsonObjectConst args) {
   item.membersReceived = 1;
   item.graphsExpected = args["g"] | 0;
   item.screensExpected = (args["sc"] | 0) > 0;
+  strlcpy(item.hash, args["hs"] | "", sizeof(item.hash));
+  if (item.screensExpected && item.hash[0] && loadCache(item)) item.screensReceived = true;
   unlock();
 }
 
 void onScreens(JsonObjectConst args) {
+  // Запись во флеш — после unlock(): поток отрисовки не ждёт её под замком.
+  char saveCursor[sizeof(Item::cursor)] = "", saveHash[sizeof(Item::hash)] = "";
+  String toSave;
   lock();
   Item *item = itemOf(args["cur"] | "");
   if (item) {
     // Экраны приходят порциями: o — номер первого экрана в порции, t — всего.
-    if ((args["o"] | 0) == 0) item->screenCount = item->screensSeen = 0;
+    if ((args["o"] | 0) == 0) {
+      item->screenCount = item->screensSeen = 0;
+      s_rawScreens = "";
+      strlcpy(s_rawCursor, item->cursor, sizeof(s_rawCursor));
+    }
+    const bool keepRaw = strcmp(s_rawCursor, item->cursor) == 0;
     for (JsonVariantConst text : args["s"].as<JsonArrayConst>()) {
       ++item->screensSeen;
       if (item->screenCount >= layout::kMaxScreens) continue;
       // Негодное описание пропускается; остальные экраны показываются.
       const char *line = text | "";
+      if (keepRaw) {
+        if (s_rawScreens.length()) s_rawScreens += '\n';
+        s_rawScreens += line;
+      }
       if (layout::parse(line, item->screens[item->screenCount])) ++item->screenCount;
       else HAL_LOG_WARN("FEED", "bad screen skipped: %.60s", line);
     }
     item->screensReceived = item->screensSeen >= (args["t"] | 0);
+    // Все экраны пришли — в кэш; хеш считаем сами: он же придёт в следующем пакете.
+    if (item->screensReceived && keepRaw) {
+      snprintf(item->hash, sizeof(item->hash), "%08x", (unsigned)fnv1a(s_rawScreens.c_str(), s_rawScreens.length()));
+      strlcpy(saveCursor, item->cursor, sizeof(saveCursor));
+      strlcpy(saveHash, item->hash, sizeof(saveHash));
+      toSave = std::move(s_rawScreens);
+      s_rawScreens = "";
+      s_rawCursor[0] = 0;
+    }
   }
   unlock();
+  if (*saveCursor) saveCache(saveCursor, saveHash, toSave);
 }
 
 void onGraph(JsonObjectConst args) {

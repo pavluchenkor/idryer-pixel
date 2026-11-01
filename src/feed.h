@@ -91,13 +91,15 @@ struct Item : Member {
   uint32_t receivedMs = 0;
   bool isPrinter = false;
   Printer printer;
-  SlotValue slots[kMaxSlots]; // значения полей-путей своих экранов (v1…v12)
+  SlotValue slots[kMaxSlots]; // значения полей-путей своих экранов (v1…v16)
   uint8_t memberCount = 1, membersReceived = 0;
   Member extra[kMaxMembers - 1];
   uint8_t graphsExpected = 0, graphsReceived = 0;
   Graph graph[kGraphCount];
   // Экраны из конструктора. Нет — показываются встроенные.
   bool screensExpected = false, screensReceived = false;
+  bool screensRequested = false; // экраны запрошены у портала (нет файла разметки)
+  char hash[9] = "";             // хеш экранов элемента из пакета; пусто — не прислан
   uint8_t screenCount = 0, screensSeen = 0;
   layout::Screen screens[layout::kMaxScreens];
 
