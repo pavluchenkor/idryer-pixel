@@ -101,6 +101,12 @@ inline MatrixPanel_I2S_DMA *panelCreate() {
 
   MatrixPanel_I2S_DMA *display = new MatrixPanel_I2S_DMA(config);
   display->begin();
+#ifdef PIXEL_PANEL_DRIVE
+  // ОПЫТ: слабее драйвер выводов — мягче фронты, меньше помех для Wi-Fi.
+  for (int pin : {PIXEL_R1_PIN, PIXEL_G1_PIN, PIXEL_B1_PIN, PIXEL_R2_PIN, PIXEL_G2_PIN, PIXEL_B2_PIN, PIXEL_A_PIN,
+                  PIXEL_B_PIN, PIXEL_C_PIN, PIXEL_D_PIN, PIXEL_LAT_PIN, PIXEL_OE_PIN, PIXEL_CLK_PIN})
+    if (pin >= 0) gpio_set_drive_capability((gpio_num_t)pin, (gpio_drive_cap_t)PIXEL_PANEL_DRIVE);
+#endif
   display->clearScreen();
   return display;
 }
