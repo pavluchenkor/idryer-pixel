@@ -231,8 +231,18 @@ void drawUpdating(uint32_t now) {
 
 bool isLastPage(const feed::Item &item, int page) { return screens::nextPage(item, page) < 0; }
 
-// Начать показ элемента: первый экран.
-Shown startItem() { return {true, feed::generation(), 0}; }
+// Начать показ элемента: первый экран, у которого выполнено условие. Ни один не
+// подошёл — элемент пропускается; все элементы пропущены — показывать нечего,
+// а следующий пакет запрашивается заранее.
+Shown startItem(uint32_t now) {
+  for (int tries = 0; tries < 3; ++tries) {
+    const int page = screens::nextPage(feed::current(), -1);
+    if (page >= 0) return {true, feed::generation(), page};
+    if (!feed::advance(now)) break;
+  }
+  feed::wantNext();
+  return {};
+}
 
 // Что показывать в этом кадре. Вызывать под замком ленты.
 Shown chooseShown(LinkState state, uint32_t now) {
@@ -240,11 +250,11 @@ Shown chooseShown(LinkState state, uint32_t now) {
   // Пакета на экране нет — берём первый, как только он придёт.
   if (!feed::current().valid) {
     if (!feed::advance(now)) return {};
-    return startItem();
+    return startItem(now);
   }
-  if (!shown.item) return startItem();
+  if (!shown.item) return startItem(now);
   // У устройства сменился режим — его пакет показывается вне очереди.
-  if (feed::urgent() && feed::advance(now)) return startItem();
+  if (feed::urgent() && feed::advance(now)) return startItem(now);
 
   const feed::Item &item = feed::current();
   // На последнем экране элемента следующий пакет запрашивается заранее.
@@ -255,8 +265,8 @@ Shown chooseShown(LinkState state, uint32_t now) {
   if (page >= 0) return {true, shown.generation, page};
   // Экраны элемента кончились: следующий элемент, а если он ещё не пришёл —
   // экраны текущего по второму кругу.
-  if (feed::advance(now)) return startItem();
-  return {true, feed::generation(), 0};
+  if (feed::advance(now)) return startItem(now);
+  return startItem(now);
 }
 
 // Яркость и гамма по настройкам меню. Выключенная индикация — яркость 0.
@@ -326,6 +336,14 @@ void renderTask(void *) {
                            : pk::Transition::CrossDissolve;
       if (!next.item && (shown.item || state != shownState)) stateSinceMs = now;
       if (next.item && next.generation != shown.generation) alerts::onItemShown(feed::current(), next.generation);
+      if (next.item)
+        HAL_LOG_INFO("FEED", "show %s screen %d/%u mode %s", feed::current().cursor, next.page, feed::current().screenCount,
+                     feed::current().mode);
+      // Экран появился — его звук.
+      if (next.item && (!shown.item || next.generation != shown.generation || next.page != shown.page)) {
+        const char *name = screens::soundOf(feed::current(), next.page);
+        if (*name) sound::play(name);
+      }
       shown = next;
       shownState = state;
       pageSinceMs = now;
@@ -401,6 +419,8 @@ void cardBrightness(uint8_t, JsonObjectConst args) {
 }
 void cardVolume(uint8_t, JsonObjectConst args) {
   settings::setVolume((uint8_t)(args["volume"] | 0.0f));
+  // Звук-образец: слышно, насколько громко.
+  sound::play("info");
 }
 // Вызов прибора: панель подаёт звук.
 void cardFind(uint8_t, JsonObjectConst) { sound::play("info"); }

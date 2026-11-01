@@ -248,9 +248,7 @@ template <class Set> void aurora(const Palette &c, float p, const Area &a, Set s
 
 // Кадр фона: set(x, y, Rgbf) для каждой точки области (по умолчанию — всего
 // экрана). false — код незнаком, ничего не нарисовано.
-template <class Set> bool render(char style, char color, uint32_t nowMs, Set set, Area area = kFull) {
-  Palette c;
-  if (!paletteOf(color, c)) return false;
+template <class Set> bool render(char style, const Palette &c, uint32_t nowMs, Set set, Area area = kFull) {
   Area a = area;
   if (a.x0 < 0) a.x0 = 0;
   if (a.y0 < 0) a.y0 = 0;
@@ -266,6 +264,12 @@ template <class Set> bool render(char style, char color, uint32_t nowMs, Set set
   case 'a': aurora(c, p, a, set); return true;
   default: return false;
   }
+}
+
+template <class Set> bool render(char style, char color, uint32_t nowMs, Set set, Area area = kFull) {
+  Palette c;
+  if (!paletteOf(color, c)) return false;
+  return render(style, c, nowMs, set, area);
 }
 
 } // namespace backdrop

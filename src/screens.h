@@ -37,4 +37,7 @@ void drawEffect(pk::Canvas &canvas, const feed::Item &item, int page, uint32_t n
 // пустая строка — анимации нет.
 const char *animationOf(const feed::Item &item, int page, layout::Box &box);
 
+// Звук экрана при его появлении: имя файла в /snd; пустая строка — без звука.
+const char *soundOf(const feed::Item &item, int page);
+
 } // namespace screens

@@ -743,8 +743,45 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char 
   }
 }
 
-// Экран без данных в показ не попадает: график, для которого точек нет.
+// Одно сравнение условия экрана. Нет значения — ложь, кроме «пусто».
+bool termHolds(const layout::CondTerm &t, const feed::Item &item) {
+  const feed::SlotValue &v = item.slots[t.slot - 1];
+  if (t.op == layout::CondOp::Empty) return !v.has;
+  if (!v.has) return false;
+  if (t.op == layout::CondOp::Filled) return true;
+  if (t.op == layout::CondOp::Mod) return !v.isText && t.numeric && (long)v.num % (long)t.num == 0;
+  // Числа сравниваются как числа; слово — строкой, и только на равенство.
+  if (t.numeric && !v.isText) {
+    switch (t.op) {
+    case layout::CondOp::Eq: return v.num == t.num;
+    case layout::CondOp::Ne: return v.num != t.num;
+    case layout::CondOp::Gt: return v.num > t.num;
+    case layout::CondOp::Lt: return v.num < t.num;
+    case layout::CondOp::Ge: return v.num >= t.num;
+    case layout::CondOp::Le: return v.num <= t.num;
+    default: return false;
+    }
+  }
+  if (!v.isText) return t.op == layout::CondOp::Ne; // число и слово не равны
+  const bool same = strcmp(v.text, t.text) == 0;
+  if (t.op == layout::CondOp::Eq) return same;
+  if (t.op == layout::CondOp::Ne) return !same;
+  return false;
+}
+
+bool conditionHolds(const layout::Condition &when, const feed::Item &item) {
+  if (when.count == 0) return true;
+  for (int i = 0; i < when.count; ++i) {
+    const bool holds = termHolds(when.terms[i], item);
+    if (holds == when.any) return holds; // «или» — первое истинное, «и» — первое ложное
+  }
+  return !when.any;
+}
+
+// Экран без данных в показ не попадает: график, для которого точек нет, и
+// условие, которое не выполнено.
 bool layoutAvailable(const layout::Screen &screen, const feed::Item &item) {
+  if (!conditionHolds(screen.when, item)) return false;
   for (int i = 0; i < screen.cellCount; ++i) {
     const layout::Cell &cell = screen.cells[i];
     if (cell.kind != Kind::Chart) continue;
@@ -955,8 +992,11 @@ int nextPage(const feed::Item &item, int from) {
 bool drawBackdrop(pk::Canvas &canvas, const feed::Item &item, int page, uint32_t nowMs) {
   if (item.error[0] || item.screenCount == 0 || page < 0 || page >= item.screenCount) return false;
   const layout::Screen &screen = item.screens[page];
-  if (!screen.backdrop[0]) return false;
-  return backdrop::render(screen.backdrop[0], screen.backdrop[1], nowMs, [&](int x, int y, backdrop::Rgbf c) {
+  if (!screen.backdrop || !screen.backdropColors) return false;
+  const backdrop::Palette palette{{(float)screen.bdc[0].r, (float)screen.bdc[0].g, (float)screen.bdc[0].b},
+                                  {(float)screen.bdc[1].r, (float)screen.bdc[1].g, (float)screen.bdc[1].b},
+                                  {(float)screen.bdc[2].r, (float)screen.bdc[2].g, (float)screen.bdc[2].b}};
+  return backdrop::render(screen.backdrop, palette, nowMs, [&](int x, int y, backdrop::Rgbf c) {
     canvas.put(x, y, Rgb{(uint8_t)(c.r + 0.5f), (uint8_t)(c.g + 0.5f), (uint8_t)(c.b + 0.5f)});
   });
 }
@@ -983,6 +1023,11 @@ const char *animationOf(const feed::Item &item, int page, layout::Box &box) {
   const layout::Screen &screen = item.screens[page];
   if (screen.gifCell >= 0 && screen.gifCell < screen.cellCount) box = layout::boxOf(screen.cells[screen.gifCell], screen.rows);
   return screen.bg;
+}
+
+const char *soundOf(const feed::Item &item, int page) {
+  if (item.error[0] || item.screenCount == 0 || page < 0 || page >= item.screenCount) return "";
+  return item.screens[page].sound;
 }
 
 void draw(pk::Canvas &canvas, int page, const feed::Item &item, uint32_t nowMs) {

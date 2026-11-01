@@ -2,6 +2,7 @@
 // Copyright 2026 Ruslan Pavluchenko
 
 #include "layout.h"
+#include "backdrop.h"
 
 namespace layout {
 namespace {
@@ -75,24 +76,76 @@ bool parse(const char *text, Screen &out) {
   // Фон — анимация: «@имя.gif» до двоеточия.
   if (*p == '@') {
     size_t n = 0;
-    for (++p; *p && *p != ':' && *p != '~'; ++p) {
+    for (++p; *p && *p != ':' && *p != '~' && *p != '?' && *p != '*'; ++p) {
       const bool ok = isalnum((unsigned char)*p) || *p == '_' || *p == '-' || *p == '.';
       if (!ok || n + 1 >= sizeof(out.bg)) return false;
       out.bg[n++] = *p;
     }
     out.bg[n] = 0;
   } else if (*p == '%') {
-    // Системный фон — математикой (backdrop.h): «%sb» — стиль и цвет.
-    if (!p[1] || !p[2]) return false;
-    out.backdrop[0] = p[1];
-    out.backdrop[1] = p[2];
-    p += 3;
+    // Системный фон — математикой (backdrop.h): «%s» и три цвета по шесть цифр.
+    if (!backdrop::styleKnown(p[1])) return false;
+    out.backdrop = p[1];
+    p += 2;
+    for (Color &c : out.bdc)
+      if (!colorOf(p, c)) return false;
+    out.backdropColors = true;
   }
   // Эффект поверх экрана: «~d». Незнакомый — не рисуется.
   if (*p == '~') {
     ++p;
     if (*p == 'd' || *p == 'h' || *p == 'v' || *p == 'r') out.fx = *p;
-    if (*p && *p != ':') ++p;
+    if (*p && *p != ':' && *p != '?' && *p != '*') ++p;
+  }
+  // Условие показа: «?1=DRYING&2>40».
+  if (*p == '?') {
+    ++p;
+    char join = 0;
+    for (;;) {
+      if (out.when.count >= kMaxTerms) return false;
+      CondTerm &t = out.when.terms[out.when.count];
+      const int slot = p[0] >= '1' && p[0] <= '9' ? p[0] - '0' : p[0] >= 'a' && p[0] <= 'g' ? p[0] - 'a' + 10 : -1;
+      if (slot < 1 || slot > kMaxSlots) return false;
+      t.slot = (uint8_t)slot;
+      switch (p[1]) {
+      case '=': t.op = CondOp::Eq; break;
+      case '!': t.op = CondOp::Ne; break;
+      case '>': t.op = CondOp::Gt; break;
+      case '<': t.op = CondOp::Lt; break;
+      case '}': t.op = CondOp::Ge; break;
+      case '{': t.op = CondOp::Le; break;
+      case 'e': t.op = CondOp::Empty; break;
+      case 'n': t.op = CondOp::Filled; break;
+      case '%': t.op = CondOp::Mod; break;
+      default: return false;
+      }
+      p += 2;
+      size_t n = 0;
+      for (; *p && *p != '&' && *p != '|' && *p != '*' && *p != ':'; ++p) {
+        if (n + 1 >= sizeof(t.text)) return false;
+        t.text[n++] = *p;
+      }
+      t.text[n] = 0;
+      char *end = nullptr;
+      t.num = strtof(t.text, &end);
+      t.numeric = n > 0 && end && !*end;
+      if (t.op == CondOp::Mod && (!t.numeric || t.num < 1)) return false;
+      ++out.when.count;
+      if (*p != '&' && *p != '|') break;
+      if (join && join != *p) return false; // связка одна на всё условие
+      join = *p;
+      ++p;
+    }
+    out.when.any = join == '|';
+  }
+  // Звук при появлении экрана: «*info».
+  if (*p == '*') {
+    size_t n = 0;
+    for (++p; *p && *p != ':'; ++p) {
+      if (!(isalnum((unsigned char)*p) || *p == '_') || n + 1 >= sizeof(out.sound)) return false;
+      out.sound[n++] = *p;
+    }
+    out.sound[n] = 0;
   }
   if (*p != ':') return false;
   ++p;
@@ -202,7 +255,7 @@ bool parse(const char *text, Screen &out) {
     if (*p == ';') ++p;
   }
   // Экран из одной анимации — без ячеек.
-  return out.cellCount > 0 || out.bg[0] || out.backdrop[0];
+  return out.cellCount > 0 || out.bg[0] || out.backdropColors;
 }
 
 Box boxOf(const Cell &cell, uint8_t rows) {

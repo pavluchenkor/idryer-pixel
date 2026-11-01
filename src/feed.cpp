@@ -319,6 +319,9 @@ void onItem(JsonObjectConst args) {
   item.screensExpected = (args["sc"] | 0) > 0;
   strlcpy(item.hash, args["hs"] | "", sizeof(item.hash));
   if (item.screensExpected && item.hash[0] && loadCache(item)) item.screensReceived = true;
+  if (item.screensExpected)
+    HAL_LOG_INFO("FEED", "%s screens: %s (hash %s, %u)", item.cursor, item.screensReceived ? "cache hit" : "cache miss",
+                 item.hash, item.screenCount);
   unlock();
 }
 
@@ -360,7 +363,10 @@ void onScreens(JsonObjectConst args) {
     }
   }
   unlock();
-  if (*saveCursor) saveCache(saveCursor, saveHash, toSave);
+  if (*saveCursor) {
+    saveCache(saveCursor, saveHash, toSave);
+    HAL_LOG_INFO("FEED", "%s screens saved (hash %s, %u bytes)", saveCursor, saveHash, (unsigned)toSave.length());
+  }
 }
 
 void onGraph(JsonObjectConst args) {

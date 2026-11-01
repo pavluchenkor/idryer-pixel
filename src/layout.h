@@ -108,13 +108,33 @@ struct Cell {
   Color color;
 };
 
+// Условие показа экрана: сравнения значений пакета (v1…v16), одна связка на всё условие.
+enum class CondOp : uint8_t { Eq, Ne, Gt, Lt, Ge, Le, Empty, Filled, Mod };
+constexpr int kMaxTerms = 3;
+struct CondTerm {
+  uint8_t slot; // номер значения, 1…kMaxSlots
+  CondOp op;
+  bool numeric; // значение — число (num), иначе слово (text)
+  float num;
+  char text[25];
+};
+struct Condition {
+  uint8_t count; // 0 — условия нет, экран показывается всегда
+  bool any;      // связка: true — «или», false — «и»
+  CondTerm terms[kMaxTerms];
+};
+
 struct Screen {
   uint8_t rows; // 2, 3 или 4
   char bg[32];  // анимация: имя файла в /gif; пусто — без анимации
   int8_t gifCell; // где она: -1 — фон всего экрана, иначе номер ячейки A
   char text[64];  // тексты ячеек X подряд, каждый с нулём в конце
   char fx;        // эффект поверх экрана: 'd', 'h', 'v', 'r'; 0 — нет
-  char backdrop[2]; // системный фон математикой: стиль и цвет (backdrop.h); 0 — нет
+  char backdrop;       // системный фон математикой: стиль (backdrop.h); 0 — нет
+  bool backdropColors; // цвета фона заданы (bdc)
+  Color bdc[3];        // тёмный, основной, светлый
+  Condition when;
+  char sound[17];      // звук при появлении экрана: /snd/<имя>.wav; пусто — без звука
   uint8_t cellCount;
   Cell cells[kMaxCells];
 };
