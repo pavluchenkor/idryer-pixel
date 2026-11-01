@@ -111,7 +111,15 @@ void saveCache(const char *cursor, const char *hash, const String &body) {
   if (!LittleFS.exists(kCacheDir)) LittleFS.mkdir(kCacheDir);
   char path[32];
   cachePath(cursor, path, sizeof(path));
-  if (!LittleFS.exists(path)) trimCache();
+  if (LittleFS.exists(path)) {
+    // Тот же хеш уже лежит в файле — флеш не трогаем.
+    File old = LittleFS.open(path, "r");
+    char head[9] = "";
+    if (old) head[old.readBytes(head, sizeof(head) - 1)] = 0;
+    if (strcmp(head, hash) == 0) return;
+  } else {
+    trimCache();
+  }
   LittleFS.remove(kCachePart);
   File f = LittleFS.open(kCachePart, "w");
   if (!f) return;
@@ -318,10 +326,11 @@ void onItem(JsonObjectConst args) {
   item.graphsExpected = args["g"] | 0;
   item.screensExpected = (args["sc"] | 0) > 0;
   strlcpy(item.hash, args["hs"] | "", sizeof(item.hash));
+  const uint32_t loadStartUs = micros();
   if (item.screensExpected && item.hash[0] && loadCache(item)) item.screensReceived = true;
   if (item.screensExpected)
-    HAL_LOG_INFO("FEED", "%s screens: %s (hash %s, %u)", item.cursor, item.screensReceived ? "cache hit" : "cache miss",
-                 item.hash, item.screenCount);
+    HAL_LOG_INFO("FEED", "%s screens: %s (hash %s, %u, %lu us)", item.cursor, item.screensReceived ? "cache hit" : "cache miss",
+                 item.hash, item.screenCount, (unsigned long)(micros() - loadStartUs));
   unlock();
 }
 
@@ -364,8 +373,10 @@ void onScreens(JsonObjectConst args) {
   }
   unlock();
   if (*saveCursor) {
+    const uint32_t saveStartUs = micros();
     saveCache(saveCursor, saveHash, toSave);
-    HAL_LOG_INFO("FEED", "%s screens saved (hash %s, %u bytes)", saveCursor, saveHash, (unsigned)toSave.length());
+    HAL_LOG_INFO("FEED", "%s screens saved (hash %s, %u bytes, %lu us)", saveCursor, saveHash, (unsigned)toSave.length(),
+                 (unsigned long)(micros() - saveStartUs));
   }
 }
 
