@@ -517,7 +517,7 @@ void iconIn(pk::Canvas &c, const layout::Cell &cell, const Box &b, Rgb color) {
 }
 
 void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, const layout::Cell &cell,
-               const char *label = nullptr) {
+               const char *label = nullptr, const char *unit = nullptr) {
   // На плашке текст дышит: пиксель сверху и снизу. 7-пиксельные шрифты на
   // 8-пиксельной плашке не помещаются — берётся следующий меньший.
   const Box box = cell.back == 1 ? Box{cellBox.x, cellBox.y + 1, cellBox.w, cellBox.h - 2} : cellBox;
@@ -535,7 +535,11 @@ void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, c
   const bool withLabel = !hasIcon && label && *label && (cell.label < 0 ? (b.h >= 21 && wanted <= 7) : cell.label > 0) && b.h >= 15;
   const int top = withLabel ? b.y + 8 : b.y;
   const int height = withLabel ? b.h - 8 : b.h;
-  const FontStep f = kFonts[fitFont(wanted, b, height, text)];
+  // Единица — мелким шрифтом справа от значения, вместе с ним выравнивается.
+  const bool hasUnit = unit && *unit && !hasIcon;
+  char both[48];
+  snprintf(both, sizeof(both), "%s%s", text, hasUnit ? unit : "");
+  const FontStep f = kFonts[fitFont(wanted, b, height, hasUnit ? both : text)];
   const pk::Align align = cell.align == 0 ? pk::Align::Left : cell.align == 2 ? pk::Align::Right : pk::Align::Center;
   if (withLabel) textIn(c, &BusyTiny, b.x + 1, b.y, b.w - 2, 7, label, kGrey, align);
   const pk::TextBounds m = pk::measureText(f.font, text, f.scale);
@@ -563,8 +567,12 @@ void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, c
     pk::drawText(c, f.font, groupLeft + iw + 2, textTop, text, color, 255, kTextShadow, f.scale);
     return;
   }
-  const int left = cell.align == 0 ? b.x + 1 : cell.align == 2 ? b.x + b.w - 1 - m.width : b.x + (b.w - m.width) / 2;
-  pk::drawText(c, f.font, left, top + (height - m.height) / 2, text, color, 255, kTextShadow, f.scale);
+  const int uw = hasUnit ? pk::measureText(&BusySuperscript7, unit).width + 1 : 0;
+  const int total = m.width + uw;
+  const int left = cell.align == 0 ? b.x + 1 : cell.align == 2 ? b.x + b.w - 1 - total : b.x + (b.w - total) / 2;
+  const int textTop = top + (height - m.height) / 2;
+  pk::drawText(c, f.font, left, textTop, text, color, 255, kTextShadow, f.scale);
+  if (hasUnit) pk::drawText(c, &BusySuperscript7, left + m.width + 1, textTop, unit, color, 170, kTextShadow);
 }
 
 // Фон ячейки математикой: окно в рисунок всего экрана, со скруглением плашки.
@@ -678,9 +686,18 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char 
       // Поле-путь: значение по номеру из пакета элемента, без подписи.
       const feed::SlotValue &s = item.slots[cell.slot - 1];
       char str[25] = "--";
-      if (s.has && s.isText) strlcpy(str, s.text, sizeof(str));
-      else if (s.has) snprintf(str, sizeof(str), "%d", (int)lroundf(s.num));
-      sizedText(c, b, str, hasFore && s.has ? fore : s.has ? kWhite : kOff, cell);
+      if (s.has && s.isText) {
+        strlcpy(str, s.text, sizeof(str));
+      } else if (s.has && cell.format) {
+        // Секунды как ч:мм (минуты округляются вверх) или мм:сс.
+        const long sec = max(0L, lroundf(s.num));
+        if (cell.format == 1) snprintf(str, sizeof(str), "%ld:%02ld", (sec + 59) / 60 / 60, (sec + 59) / 60 % 60);
+        else snprintf(str, sizeof(str), "%ld:%02ld", sec / 60, sec % 60);
+      } else if (s.has) {
+        snprintf(str, sizeof(str), "%d", (int)lroundf(s.num));
+      }
+      sizedText(c, b, str, hasFore && s.has ? fore : s.has ? kWhite : kOff, cell, nullptr,
+                s.has && cell.textAt < 64 ? text + cell.textAt : nullptr);
       break;
     }
     const FieldText f = fieldText(it, cell.field, v);
@@ -690,7 +707,12 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char 
   case Kind::Progress: {
     // Полоса по центру ячейки; без заданной длительности — пустая.
     const int bh = min(b.h, 6), by = b.y + (b.h - bh) / 2, bw = b.w - 4, bx = b.x + 2;
-    const int fill = v.progress > 0 ? (int)(bw * v.progress) : 0;
+    float share = v.progress;
+    if (cell.field == layout::Field::Slot) {
+      const feed::SlotValue &s = item.slots[cell.slot - 1];
+      share = s.has && !s.isText ? constrain(s.num, 0.0f, 100.0f) / 100.0f : -1;
+    }
+    const int fill = share > 0 ? (int)(bw * share) : 0;
     const Rgb color = hasFore ? fore : kOrange;
     for (int px = 0; px < bw; ++px)
       for (int py = 0; py < bh; ++py)
@@ -740,6 +762,17 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char 
     drawCurve(c, b.x, b.y, b.w, b.h, *g, lo, hi, color, true, now);
     break;
   }
+  }
+  if (cell.shine) {
+    // Блик только на ячейке; у плашки — по её скруглению.
+    if (cell.shine == 'r') {
+      pk::drawRing(c, pb.x, pb.y, pb.w, pb.h, pk::Ring{}, now);
+    } else {
+      pk::Shine shine;
+      shine.pauseMs = 2600;
+      shine.dir = cell.shine == 'h' ? pk::Dir::Horizontal : cell.shine == 'v' ? pk::Dir::Vertical : pk::Dir::Diagonal;
+      pk::drawShine(c, pb.x, pb.y, pb.w, pb.h, cell.back == 1 ? pk::fitRadius(pb.w, pb.h, 3) : 0, shine, now);
+    }
   }
 }
 

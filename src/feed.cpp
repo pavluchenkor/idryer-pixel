@@ -148,7 +148,8 @@ GraphKind graphKind(const char *key) {
 
 bool isActive(const char *mode) {
   return strcmp(mode, "DRYING") == 0 || strcmp(mode, "PROFILE") == 0 ||
-         strcmp(mode, "HEATING") == 0 || strcmp(mode, "STORAGE") == 0;
+         strcmp(mode, "HEATING") == 0 || strcmp(mode, "STORAGE") == 0 ||
+         strcmp(mode, "PRINTING") == 0;
 }
 
 void begin(iDryer::Link &link) {

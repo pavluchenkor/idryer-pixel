@@ -179,6 +179,12 @@ bool parse(const char *text, Screen &out) {
       if (n < 1 || n > kMaxSlots) return false;
       cell.field = Field::Slot;
       cell.slot = (uint8_t)n;
+    } else if (cell.kind == Kind::Progress && *p == '.') {
+      int n = 0;
+      for (++p; *p >= '0' && *p <= '9' && n < 100; ++p) n = n * 10 + (*p - '0');
+      if (n < 1 || n > kMaxSlots) return false;
+      cell.field = Field::Slot;
+      cell.slot = (uint8_t)n;
     } else if (cell.kind == Kind::Value || cell.kind == Kind::Chart) {
       cell.field = fieldOf(*p);
       if (cell.field == Field::None) return false;
@@ -205,7 +211,7 @@ bool parse(const char *text, Screen &out) {
     // от более нового портала остаётся рабочим.
     while (*p && *p != ';') {
       const char key = *p++;
-      if (key == '\'' && cell.kind == Kind::Text) {
+      if (key == '\'' && (cell.kind == Kind::Text || cell.kind == Kind::Value)) {
         // Текст — до конца ячейки, в общий запас экрана.
         size_t at = 0;
         while (at < sizeof(out.text) && out.text[at]) at += strlen(out.text + at) + 1;
@@ -240,6 +246,8 @@ bool parse(const char *text, Screen &out) {
           if (*p < 'a' || *p > 'z') return false;
           cell.icon[i] = *p;
         }
+      } else if (key == 'g' && (*p == 'd' || *p == 'h' || *p == 'v' || *p == 'r')) {
+        cell.shine = *p++;
       } else if (*p >= '0' && *p <= '9') {
         const uint8_t value = *p++ - '0';
         if (key == 's' && value <= 8) cell.size = value;
@@ -249,6 +257,7 @@ bool parse(const char *text, Screen &out) {
         else if (key == 'd') cell.depth = value;
         else if (key == 'b' && value <= 2) cell.back = value;
         else if (key == 'r') cell.modeColor = value != 0;
+        else if (key == 'k' && value <= 2) cell.format = value;
       }
     }
     out.cells[out.cellCount++] = cell;
