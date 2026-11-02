@@ -417,6 +417,14 @@ uint8_t fitFont(uint8_t wanted, const Box &b, int height, const char *text) {
   return s;
 }
 
+// Для текста (слова, а не числа): шрифт уменьшается только по высоте, по ширине —
+// бегущая строка, как у имени.
+uint8_t fitFontHeight(uint8_t wanted, int height, const char *text) {
+  uint8_t s = wanted;
+  while (s > 1 && pk::measureText(kFonts[s].font, text, kFonts[s].scale).height > height) --s;
+  return s;
+}
+
 // Текст элемента. Подпись занимает верхнюю строку. То же правило у
 // предпросмотра на портале (frontend-v2/src/components/device/pixel/render.ts).
 // Иконка из набора контракта в натуральную величину.
@@ -517,7 +525,7 @@ void iconIn(pk::Canvas &c, const layout::Cell &cell, const Box &b, Rgb color) {
 }
 
 void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, const layout::Cell &cell,
-               const char *label = nullptr, const char *unit = nullptr) {
+               const char *label = nullptr, const char *unit = nullptr, bool scroll = false, uint32_t now = 0) {
   // На плашке текст дышит: пиксель сверху и снизу. 7-пиксельные шрифты на
   // 8-пиксельной плашке не помещаются — берётся следующий меньший.
   const Box box = cell.back == 1 ? Box{cellBox.x, cellBox.y + 1, cellBox.w, cellBox.h - 2} : cellBox;
@@ -539,10 +547,23 @@ void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, c
   const bool hasUnit = unit && *unit && !hasIcon;
   char both[48];
   snprintf(both, sizeof(both), "%s%s", text, hasUnit ? unit : "");
-  const FontStep f = kFonts[fitFont(wanted, b, height, hasUnit ? both : text)];
+  const FontStep f = kFonts[scroll ? fitFontHeight(wanted, height, text) : fitFont(wanted, b, height, hasUnit ? both : text)];
   const pk::Align align = cell.align == 0 ? pk::Align::Left : cell.align == 2 ? pk::Align::Right : pk::Align::Center;
   if (withLabel) textIn(c, &BusyTiny, b.x + 1, b.y, b.w - 2, 7, label, kGrey, align);
   const pk::TextBounds m = pk::measureText(f.font, text, f.scale);
+  const int unitW = hasUnit ? pk::measureText(&BusySuperscript7, unit).width + 1 : 0;
+  if (scroll && m.width + unitW > b.w - 2) {
+    // Текст не помещается: бегущая строка, единица остаётся справа.
+    if (hasIcon) {
+      pickIcon(cell, m.height, icon);
+      drawCellIcon(c, icon, box.x + 1, box.y + (box.h - icon.height()) / 2, iconColor(icon, cell, color), &box);
+    }
+    const int textW = b.w - 2 - unitW;
+    const int textTop = top + (height - m.height) / 2;
+    pk::drawTextBox(c, f.font, b.x + 1, textTop, textW, text, color, align, now, 255, kTextShadow, f.scale);
+    if (hasUnit) pk::drawText(c, &BusySuperscript7, b.x + 1 + textW + 1, textTop, unit, color, 170, kTextShadow);
+    return;
+  }
   if (hasIcon) {
     // Иконка ростом с текст: наибольшая не выше букв, пока группа помещается
     // по ширине.
@@ -697,11 +718,12 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char 
         snprintf(str, sizeof(str), "%d", (int)lroundf(s.num));
       }
       sizedText(c, b, str, hasFore && s.has ? fore : s.has ? kWhite : kOff, cell, nullptr,
-                s.has && cell.textAt < 64 ? text + cell.textAt : nullptr);
+                s.has && cell.textAt < 64 ? text + cell.textAt : nullptr, s.has && s.isText, now);
       break;
     }
     const FieldText f = fieldText(it, cell.field, v);
-    sizedText(c, b, f.text, hasFore && f.has ? fore : f.color, cell, f.label);
+    sizedText(c, b, f.text, hasFore && f.has ? fore : f.color, cell, f.label, nullptr,
+              cell.field == layout::Field::Source, now);
     break;
   }
   case Kind::Progress: {
@@ -734,7 +756,7 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char 
     break;
   case Kind::Text:
     // Свои слова из конструктора: шрифт, выравнивание и цвета — как у значения.
-    if (cell.textAt < 64) sizedText(c, b, text + cell.textAt, hasFore ? fore : kWhite, cell);
+    if (cell.textAt < 64) sizedText(c, b, text + cell.textAt, hasFore ? fore : kWhite, cell, nullptr, nullptr, true, now);
     break;
   case Kind::Icon: {
     // Старая запись: портал теперь шлёт иконку как текст без слов. Рисуется так же.
