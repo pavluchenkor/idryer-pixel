@@ -244,17 +244,31 @@ Shown startItem(uint32_t now) {
   return {};
 }
 
+// Перейти к следующему элементу, у которого есть что показать. Подходящие
+// экраны не нашлись — элемент пропускается без смены кадра: до прихода нужного
+// на панели остаётся текущий, а не экран связи. false — идти некуда.
+bool advanceUsable(uint32_t now) {
+  for (int tries = 0; tries < 3; ++tries) {
+    const feed::Item *next = feed::peekNext(now);
+    if (!next) return false;
+    if (screens::nextPage(*next, -1) >= 0) return feed::advance(now);
+    HAL_LOG_INFO("FEED", "skip %s: no screen for mode %s", next->cursor, next->mode);
+    feed::skipNext();
+  }
+  return false;
+}
+
 // Что показывать в этом кадре. Вызывать под замком ленты.
 Shown chooseShown(LinkState state, uint32_t now) {
   if (state != LinkState::Online) return {};
   // Пакета на экране нет — берём первый, как только он придёт.
   if (!feed::current().valid) {
-    if (!feed::advance(now)) return {};
+    if (!advanceUsable(now)) return {};
     return startItem(now);
   }
   if (!shown.item) return startItem(now);
   // У устройства сменился режим — его пакет показывается вне очереди.
-  if (feed::urgent() && feed::advance(now)) return startItem(now);
+  if (feed::urgent() && advanceUsable(now)) return startItem(now);
 
   const feed::Item &item = feed::current();
   // На последнем экране элемента следующий пакет запрашивается заранее.
@@ -265,7 +279,7 @@ Shown chooseShown(LinkState state, uint32_t now) {
   if (page >= 0) return {true, shown.generation, page};
   // Экраны элемента кончились: следующий элемент, а если он ещё не пришёл —
   // экраны текущего по второму кругу.
-  if (feed::advance(now)) return startItem(now);
+  if (advanceUsable(now)) return startItem(now);
   return startItem(now);
 }
 
