@@ -967,8 +967,9 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char 
   }
   case Kind::Progress: {
     // Одна строка сетки — только полоса по центру. Две и больше — значение над
-    // полосой, шрифт и единица как у значения. Без заданной длительности полоса пустая.
-    const bool withValue = cell.h >= 2;
+    // полосой, шрифт и единица как у значения; подпись «l0» значение скрывает. Без
+    // заданной длительности полоса пустая.
+    const bool withValue = cell.h >= 2 && cell.label != 0;
     // Со значением полоса тонкая, как в плашке температуры: 2 px на 4 px выше низа.
     const int bh = withValue ? 2 : min(b.h, 6), by = withValue ? b.y + b.h - 4 : b.y + (b.h - bh) / 2;
     const int bw = withValue ? b.w - 6 : b.w - 4, bx = withValue ? b.x + 3 : b.x + 2;
