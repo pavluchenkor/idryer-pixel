@@ -682,9 +682,6 @@ bool cellBackdrop(pk::Canvas &c, const layout::Cell &cell, const Box &box, int r
 // ── Виджеты ──────────────────────────────────────────────────────────────────
 // Один набор слотов — основное значение, второе значение, полоса, подпись — и
 // несколько компоновок (cell.variant). Данные привязываются полем к каждому слоту.
-// Цвета виджетов пока зелёные: так их видно среди встроенных элементов.
-constexpr Rgb kWidgetInk = {150, 235, 170};
-constexpr Rgb kWidgetFill = {52, 199, 89};
 
 pk::Align alignOf(uint8_t align) { return align == 0 ? pk::Align::Left : align == 2 ? pk::Align::Right : pk::Align::Center; }
 
@@ -709,7 +706,7 @@ void drawWidget(pk::Canvas &c, const layout::Cell &cell, const char *text, const
   char unit1[25], sub[28] = "";
   strlcpy(unit1, *own1 ? own1 : main.unit, sizeof(unit1));
   if (second.has) snprintf(sub, sizeof(sub), "%s%s", second.num, own2);
-  const Rgb ink = cell.hasTextColor ? fore : hasFore ? fore : cell.variant == 0 ? kWhite : kWidgetInk;
+  const Rgb ink = cell.hasTextColor ? fore : hasFore ? fore : kWhite;
 
   switch (cell.variant) {
   default:
@@ -809,7 +806,7 @@ void drawWidget(pk::Canvas &c, const layout::Cell &cell, const char *text, const
     const float s = share >= 0 ? share : refShare(item, it, v, cell.field, cell.slot);
     const int bh = min(b.h - 2, 12), by = b.y + (b.h - bh) / 2, bx = b.x + 2, bw = b.w - 4;
     const int fill = s > 0 ? (int)(bw * s) : 0;
-    const Rgb color = cell.hasColor ? custom : kWidgetFill;
+    const Rgb color = cell.hasColor ? custom : kOrange;
     for (int px = 0; px < bw; ++px)
       for (int py = 0; py < bh; ++py) c.blend(bx + px, by + py, px < fill ? color : kOff, px < fill ? 255 : 160);
     char str[40];
