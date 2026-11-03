@@ -567,9 +567,11 @@ void drawWidget(pk::Canvas &c, const layout::Cell &cell, const char *text, const
     bool withUnit = true;
     pk::TextBounds nb;
     int side = 0;
+    const GFXfont *uf = &BusySuperscript7;
     for (;;) {
       nb = pk::measureText(kFonts[sel].font, main.num, kFonts[sel].scale);
-      const int uw = withUnit && *unit1 ? pk::measureText(&BusySuperscript7, unit1).width : 0;
+      uf = nb.height < 7 ? &BusyTiny : &BusySuperscript7; // единица не крупнее числа
+      const int uw = withUnit && *unit1 ? pk::measureText(uf, unit1).width : 0;
       const int sw = room && *sub ? pk::measureText(&BusyRegular7, sub).width : 0;
       side = max(uw, sw);
       const bool fitsH = nb.height <= h - stripH - 2;
@@ -582,7 +584,7 @@ void drawWidget(pk::Canvas &c, const layout::Cell &cell, const char *text, const
     const int left = b.x + (b.w - (nb.width + (side ? side + 1 : 0))) / 2;
     const int top = b.y + capH + (h - stripH - nb.height) / 2;
     pk::drawText(c, kFonts[sel].font, left, top, main.num, ink, 255, kTextShadow, kFonts[sel].scale);
-    if (withUnit && *unit1) pk::drawText(c, &BusySuperscript7, left + nb.width + 1, top, unit1, ink, 170, kTextShadow);
+    if (withUnit && *unit1) pk::drawText(c, uf, left + nb.width + 1, top, unit1, ink, 170, kTextShadow);
     if (room && *sub) pk::drawText(c, &BusyRegular7, left + nb.width + 1, top + nb.height - 7, sub, ink, 170, kTextShadow);
     if (stripH) thinBar(c, pb.x + 3, pb.y + pb.h - 4, pb.w - 6, share, ink);
     break;
@@ -596,10 +598,14 @@ void drawWidget(pk::Canvas &c, const layout::Cell &cell, const char *text, const
     bool withUnit = true, withSub = true;
     pk::TextBounds nb;
     int uw = 0, sw = 0;
+    // Единица и второе значение — не крупнее числа: у мелкого числа мелкий шрифт.
+    const GFXfont *uf = &BusySuperscript7, *sf = &BusyRegular7;
     for (;;) {
       nb = pk::measureText(kFonts[sel].font, main.num, kFonts[sel].scale);
-      uw = withUnit && *unit1 ? pk::measureText(&BusySuperscript7, unit1).width + 1 : 0;
-      sw = withSub && *sub ? pk::measureText(&BusyRegular7, sub).width + 3 : 0;
+      uf = nb.height < 7 ? &BusyTiny : &BusySuperscript7;
+      sf = nb.height < 7 ? &BusyTiny : &BusyRegular7;
+      uw = withUnit && *unit1 ? pk::measureText(uf, unit1).width + 1 : 0;
+      sw = withSub && *sub ? pk::measureText(sf, sub).width + 3 : 0;
       const bool fitsH = nb.height <= h;
       if (fitsH && capW + nb.width + uw + sw <= b.w - 3) break;
       // Не помещается по высоте — меньший шрифт; по ширине — первой уходит единица, затем второе значение.
@@ -614,8 +620,8 @@ void drawWidget(pk::Canvas &c, const layout::Cell &cell, const char *text, const
     const int top = b.y + (h - nb.height) / 2;
     if (capW) pk::drawText(c, &BusyTiny, left, b.y + (h - pk::measureText(&BusyTiny, cap).height) / 2, cap, ink, 170, kTextShadow);
     pk::drawText(c, kFonts[sel].font, left + capW, top, main.num, ink, 255, kTextShadow, kFonts[sel].scale);
-    if (uw) pk::drawText(c, &BusySuperscript7, left + capW + nb.width + 1, top, unit1, ink, 170, kTextShadow);
-    if (sw) pk::drawText(c, &BusyRegular7, left + capW + nb.width + uw + 3, top + nb.height - 7, sub, ink, 170, kTextShadow);
+    if (uw) pk::drawText(c, uf, left + capW + nb.width + 1, top, unit1, ink, 170, kTextShadow);
+    if (sw) pk::drawText(c, sf, left + capW + nb.width + uw + 3, top + nb.height - (sf == &BusyTiny ? 5 : 7), sub, ink, 170, kTextShadow);
     if (barH) thinBar(c, b.x + 2, b.y + b.h - 2, b.w - 4, share, ink);
     break;
   }
