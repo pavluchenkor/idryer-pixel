@@ -572,8 +572,11 @@ void drawWidget(pk::Canvas &c, const layout::Cell &cell, const char *text, const
       const int uw = withUnit && *unit1 ? pk::measureText(&BusySuperscript7, unit1).width : 0;
       const int sw = room && *sub ? pk::measureText(&BusyRegular7, sub).width : 0;
       side = max(uw, sw);
-      if ((nb.width + (side ? side + 1 : 0) <= b.w - 4 && nb.height <= h - stripH - 2) || sel <= 1) break;
-      if (withUnit && *unit1) withUnit = false;
+      const bool fitsH = nb.height <= h - stripH - 2;
+      if ((fitsH && nb.width + (side ? side + 1 : 0) <= b.w - 4) || sel <= 1) break;
+      // Не помещается по высоте — меньший шрифт; по ширине — единица уходит первой.
+      if (!fitsH) --sel;
+      else if (withUnit && *unit1) withUnit = false;
       else --sel;
     }
     const int left = b.x + (b.w - (nb.width + (side ? side + 1 : 0))) / 2;
@@ -597,8 +600,11 @@ void drawWidget(pk::Canvas &c, const layout::Cell &cell, const char *text, const
       nb = pk::measureText(kFonts[sel].font, main.num, kFonts[sel].scale);
       uw = withUnit && *unit1 ? pk::measureText(&BusySuperscript7, unit1).width + 1 : 0;
       sw = withSub && *sub ? pk::measureText(&BusyRegular7, sub).width + 3 : 0;
-      if (capW + nb.width + uw + sw <= b.w - 3 && nb.height <= h) break;
-      if (withUnit && *unit1) withUnit = false;
+      const bool fitsH = nb.height <= h;
+      if (fitsH && capW + nb.width + uw + sw <= b.w - 3) break;
+      // Не помещается по высоте — меньший шрифт; по ширине — первой уходит единица, затем второе значение.
+      if (!fitsH && sel > 1) --sel;
+      else if (withUnit && *unit1) withUnit = false;
       else if (withSub && *sub) withSub = false;
       else if (sel > 1) --sel;
       else break;
@@ -629,8 +635,11 @@ void drawWidget(pk::Canvas &c, const layout::Cell &cell, const char *text, const
       na = pk::measureText(kFonts[sel].font, a, kFonts[sel].scale);
       nd = pk::measureText(kFonts[small].font, d, kFonts[small].scale);
       ns = pk::measureText(kFonts[small].font, "/", kFonts[small].scale);
-      if (na.width + ns.width + nd.width + 2 <= b.w - 3 && na.height <= h) break;
-      if (withUnit && (*unit1 || *own2)) withUnit = false;
+      const bool fitsH = na.height <= h;
+      if (fitsH && na.width + ns.width + nd.width + 2 <= b.w - 3) break;
+      // Не помещается по высоте — меньший шрифт; по ширине — первой уходят единицы.
+      if (!fitsH && sel > 1) --sel;
+      else if (withUnit && (*unit1 || *own2)) withUnit = false;
       else if (sel > 1) --sel;
       else break;
     }
