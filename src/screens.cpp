@@ -709,22 +709,13 @@ void drawWidget(pk::Canvas &c, const layout::Cell &cell, const char *text, const
   char unit1[25], sub[28] = "";
   strlcpy(unit1, *own1 ? own1 : main.unit, sizeof(unit1));
   if (second.has) snprintf(sub, sizeof(sub), "%s%s", second.num, own2);
-  const Rgb ink = cell.hasTextColor ? fore : cell.variant == 0 ? kWhite : hasFore ? fore : kWidgetInk;
+  const Rgb ink = cell.hasTextColor ? fore : hasFore ? fore : cell.variant == 0 ? kWhite : kWidgetInk;
 
   switch (cell.variant) {
   default:
   case 0: {
-    // Плашка: крупное основное значение, справа единица и второе значение,
-    // сверху подпись (если помещается), по нижней кромке полоса.
-    if (!back) {
-      pk::PlateStyle plate;
-      plate.radius = pk::fitRadius(pb.w, pb.h, b.h >= 32 ? 5 : 4);
-      plate.fill = cell.hasColor && !v.fault ? maskPaint(custom, cell.depth)
-                 : v.fault               ? modePaint(v, kIdleTop, kIdleBottom)
-                                         : pk::Paint::gradient({52, 199, 89}, {12, 72, 30}, pk::Dir::Vertical);
-      plate.bevel = 40;
-      pk::drawPlate(c, pb.x, pb.y, pb.w, pb.h, plate);
-    }
+    // Крупное основное значение, справа единица и второе значение, сверху подпись
+    // (если помещается), по нижней кромке полоса. Фон — общий, полем «Фон».
     const int capH = *cap && b.h >= 21 ? 8 : 0;
     if (capH) textIn(c, &BusyTiny, b.x + 1, b.y + 1, b.w - 2, 7, cap, ink, alignOf(cell.align));
     const int stripH = share >= 0 ? 4 : 0;
