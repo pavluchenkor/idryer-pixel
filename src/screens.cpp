@@ -19,10 +19,6 @@ namespace screens {
 namespace {
 using pk::Rgb;
 
-// Встроенные экраны, в порядке показа.
-enum class Page : uint8_t { Main, Weight, TempChart, HumChart, WeightChart, Details };
-constexpr int kPageCount = 6;
-
 constexpr Rgb kWhite = {255, 255, 255};
 constexpr Rgb kDim = {190, 190, 190};
 constexpr Rgb kGrey = {120, 120, 126};
@@ -83,117 +79,10 @@ const char *modeLabel(const char *mode) {
   return mode;
 }
 
-void nameCell(pk::Canvas &c, const View &v, uint32_t now) {
-  pk::drawTextBox(c, &BusyRegular7, 66, 1, 61, v.item.name, kDim, pk::Align::Right, now, 255, kTextShadow);
-}
-
 pk::Paint modePaint(const View &v, Rgb idleTop, Rgb idleBottom) {
   if (v.fault) return pk::Paint::gradient(kFaultTop, kFaultBottom, pk::Dir::Vertical);
   return v.active ? pk::Paint::gradient(kHotTop, kHotBottom, pk::Dir::Vertical)
                   : pk::Paint::gradient(idleTop, idleBottom, pk::Dir::Vertical);
-}
-
-// Плашка температуры: крупное число, единица, цель; в работе — перелив и
-// полоса прогресса по нижней кромке.
-void tempPlate(pk::Canvas &c, const View &v, int x, int y, int w, int h, uint32_t now) {
-  pk::PlateStyle plate;
-  plate.radius = 5;
-  plate.fill = modePaint(v, kIdleTop, kIdleBottom);
-  plate.bevel = 40;
-  pk::drawPlate(c, x, y, w, h, plate);
-  if (v.active) {
-    pk::Shine shine;
-    shine.pauseMs = 2600;
-    pk::drawShine(c, x, y, w, h, plate.radius, shine, now);
-  }
-
-  const bool strip = v.progress >= 0;
-  char num[8];
-  if (v.item.hasTemp) snprintf(num, sizeof(num), "%d", (int)lroundf(v.item.temp));
-  else strlcpy(num, "--", sizeof(num));
-  const pk::TextBounds b = pk::measureText(&BusyBold10, num, 2);
-  const int side = 13; // место под единицу и цель справа от числа
-  const int left = x + (w - (b.width + side)) / 2;
-  const int top = y + (h - (strip ? 4 : 0) - b.height) / 2;
-  pk::drawText(c, &BusyBold10, left, top, num, kWhite, 255, kTextShadow, 2);
-  pk::drawText(c, &BusySuperscript7, left + b.width + 1, top, "C", kWhite, 170, kTextShadow);
-  if (v.active && v.item.hasTarget) {
-    char target[8];
-    snprintf(target, sizeof(target), "%d", (int)lroundf(v.item.target));
-    pk::drawText(c, &BusyRegular7, left + b.width + 1, top + b.height - 7, target, kWhite, 170, kTextShadow);
-  }
-
-  if (strip) {
-    const int sw = w - 6;
-    for (int px = 0; px < sw; ++px)
-      for (int py = 0; py < 2; ++py) {
-        const bool filled = px < sw * v.progress;
-        c.blend(x + 3 + px, y + h - 4 + py, filled ? kWhite : pk::kBlack, filled ? 230 : 90);
-      }
-  }
-}
-
-void statusPlate(pk::Canvas &c, const View &v, int x, int y, int w) {
-  pk::PlateStyle plate;
-  plate.radius = 3;
-  plate.fill = modePaint(v, {72, 72, 74}, {44, 44, 46});
-  pk::drawPlate(c, x, y, w, 10, plate);
-  textIn(c, &BusyBold7, x, y, w, 10, modeLabel(v.item.mode), v.active || v.fault ? kWhite : kDim);
-}
-
-void timeText(pk::Canvas &c, const View &v, int x, int y, int w) {
-  char str[8];
-  if (v.remainMin >= 0) snprintf(str, sizeof(str), "%d:%02d", (int)(v.remainMin / 60), (int)(v.remainMin % 60));
-  else strlcpy(str, "--:--", sizeof(str));
-  textIn(c, &BusyBold7, x, y, w, 10, str, v.remainMin >= 0 ? kWhite : kOff);
-}
-
-void humText(pk::Canvas &c, const View &v, int x, int y, int w) {
-  char str[8];
-  if (v.item.hasHum) snprintf(str, sizeof(str), "%d%%", (int)lroundf(v.item.hum));
-  else strlcpy(str, "--", sizeof(str));
-  textIn(c, &BusyBold7, x, y, w, 10, str, v.item.hasHum ? kBlue : kOff);
-}
-
-// Значение с мелкой подписью сверху (ячейка высотой в две строки).
-void labelled(pk::Canvas &c, int col, const char *label, const char *value, Rgb color) {
-  const int x = kColX[col], w = col == 3 ? 32 : 31, y = kRowY[1];
-  textIn(c, &BusyTiny, x, y, w, 7, label, kGrey);
-  textIn(c, &BusyBold10, x, y + 8, w, 13, value, color);
-}
-
-// Главное: температура во всю высоту, справа имя, влажность, время, режим.
-void screenMain(pk::Canvas &c, const View &v, uint32_t now) {
-  tempPlate(c, v, 0, 0, 63, 32, now);
-  nameCell(c, v, now);
-  humText(c, v, kColX[2], kRowY[1], 31);
-  timeText(c, v, kColX[3], kRowY[1], 32);
-  statusPlate(c, v, 64, kRowY[2], 64);
-}
-
-// Вес: по плашке на модуль весов.
-void screenWeight(pk::Canvas &c, const View &v, uint32_t now) {
-  textIn(c, &BusyRegular7, 2, kRowY[0], 60, 10, "WEIGHT", kWhite, pk::Align::Left);
-  nameCell(c, v, now);
-  const int count = v.item.weightCount;
-  const uint8_t scale = count <= 2 ? 2 : 1;
-  for (int i = 0; i < count; ++i) {
-    const int x = i * 128 / count;
-    const int w = (i + 1) * 128 / count - x - (i + 1 < count ? 1 : 0);
-    pk::PlateStyle plate;
-    plate.radius = 4;
-    plate.fill = pk::Paint::fromBase({0, 150, 70});
-    plate.bevel = 40;
-    pk::drawPlate(c, x, 11, w, 21, plate);
-    char num[8];
-    snprintf(num, sizeof(num), "%d", (int)lroundf(v.item.weight[i]));
-    const pk::TextBounds b = pk::measureText(&BusyRegular7, num, scale);
-    const int side = 7; // место под единицу справа от числа
-    const int left = x + (w - (b.width + side)) / 2 + 1;
-    const int top = 11 + (21 - b.height) / 2;
-    pk::drawText(c, &BusyRegular7, left, top, num, kWhite, 255, kTextShadow, scale);
-    pk::drawText(c, &BusySuperscript7, left + b.width + 1, top, "G", kWhite, 170, kTextShadow);
-  }
 }
 
 // Кривая графика в общей шкале lo…hi. fill — заливка под линией.
@@ -227,51 +116,6 @@ void drawCurve(pk::Canvas &c, int x, int y, int w, int h, const feed::Graph &g, 
       c.add(x + w - 1 + dx, prevY + dy, kWhite, (dx == 0 && dy == 0) ? 255 : alpha / 3);
 }
 
-// График за сессию. Первая строка: что показано и имя устройства. Ниже слева
-// текущее значение и длительность сессии, справа кривая. second — вторая
-// линия в той же шкале, без заливки.
-void chartScreen(pk::Canvas &c, const View &v, const char *label, const char *value, Rgb color,
-                 const feed::Graph &graph, float minSpan, uint32_t now,
-                 const feed::Graph *second = nullptr, Rgb secondColor = {}) {
-  textIn(c, &BusyRegular7, 2, kRowY[0], 60, 10, label, color, pk::Align::Left);
-  nameCell(c, v, now);
-  textIn(c, &BusyBold10, 0, 11, 31, 13, value, kWhite);
-  char str[12];
-  if (v.elapsedS >= 0)
-    snprintf(str, sizeof(str), "%ld:%02ld", (long)(v.elapsedS / 3600), (long)(v.elapsedS / 60 % 60));
-  else strlcpy(str, "--:--", sizeof(str));
-  textIn(c, &BusyTiny, 0, 25, 31, 7, str, kGrey);
-
-  float lo = graph.lo, hi = graph.hi;
-  if (second) {
-    lo = min(lo, second->lo);
-    hi = max(hi, second->hi);
-  }
-  // Наименьший размах шкалы: шум не растягивается на всю высоту.
-  if (hi - lo < minSpan) {
-    const float mid = (hi + lo) / 2;
-    lo = mid - minSpan / 2;
-    hi = mid + minSpan / 2;
-  }
-  if (second) drawCurve(c, 33, 11, 95, 21, *second, lo, hi, secondColor, false, now);
-  drawCurve(c, 33, 11, 95, 21, graph, lo, hi, color, true, now);
-}
-
-// Подробности: четыре значения с подписями.
-void screenDetails(pk::Canvas &c, const View &v, uint32_t now) {
-  const feed::Member &it = v.item;
-  char str[8];
-  statusPlate(c, v, 0, kRowY[0], 63);
-  nameCell(c, v, now);
-  if (it.hasPower) snprintf(str, sizeof(str), "%d%%", (int)lroundf(it.power));
-  else strlcpy(str, "--", sizeof(str));
-  labelled(c, 0, "HEAT", str, it.hasPower && it.power > 0 ? kOrange : kOff);
-  labelled(c, 1, "FAN", !it.hasFan ? "--" : it.fan ? "ON" : "OFF", it.hasFan && it.fan ? kGreen : kOff);
-  labelled(c, 2, "VENT", !it.hasVent ? "--" : it.vent ? "OPEN" : "SHUT", it.hasVent && it.vent ? kGreen : kOff);
-  if (it.hasHeaterTemp) snprintf(str, sizeof(str), "%dC", (int)lroundf(it.heaterTemp));
-  else strlcpy(str, "--", sizeof(str));
-  labelled(c, 3, "HEATER", str, it.hasHeaterTemp ? kRed : kOff);
-}
 } // namespace
 
 // ── Экраны из конструктора ───────────────────────────────────────────────────
@@ -906,11 +750,8 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char 
     break;
   }
   case Kind::Temp:
-    // Во всю высоту и в полэкрана — крупная плашка встроенного экрана; в
-    // меньшей ячейке — плашка с числом.
-    if (b.h >= 32 && b.w >= 63 && !cell.hasColor && !back) {
-      tempPlate(c, v, pb.x, pb.y, pb.w, pb.h, now);
-    } else {
+    // Плашка с числом (старая запись; новые экраны — виджет «Плашка»).
+    {
       if (!back) {
         pk::PlateStyle plate;
         plate.radius = pk::fitRadius(b.w, b.h, 4);
@@ -1086,171 +927,12 @@ bool layoutAvailable(const layout::Screen &screen, const feed::Item &item) {
   return true;
 }
 
-bool builtinAvailable(Page page, const feed::Item &item) {
-  switch (page) {
-  case Page::Weight: return item.weightCount > 0;
-  case Page::TempChart: return item.graph[feed::GraphTemp].has;
-  case Page::HumChart: return item.graph[feed::GraphHum].has;
-  case Page::WeightChart: return item.graph[feed::GraphWeight].has;
-  case Page::Details: return item.hasPower || item.hasFan || item.hasVent || item.hasHeaterTemp;
-  default: return true;
-  }
-}
-
-// ── Принтер моста ────────────────────────────────────────────────────────────
-// Один экран, вид — по состоянию: печать и пауза — прогресс крупно; ожидание,
-// завершение и отмена — температура сопла крупно; нет связи — приглушённо.
-// Подписи температур: E сопло, HB стол, CH камера.
-
-constexpr Rgb kDoneTop = {48, 180, 80}, kDoneBottom = {14, 70, 28};
-constexpr Rgb kPauseTop = {72, 72, 74}, kPauseBottom = {44, 44, 46};
-constexpr Rgb kDarkTop = {40, 40, 44}, kDarkBottom = {18, 18, 20};
-
-// Подпись мелко и число жирно одной строкой, по центру ячейки; низ подписи —
-// по низу числа, как в обычном наборе.
-void printerTemp(pk::Canvas &c, int x, int y, int w, const char *label, float value, Rgb color) {
-  char num[8];
-  if (isnan(value)) strlcpy(num, "--", sizeof(num));
-  else snprintf(num, sizeof(num), "%d", (int)lroundf(value));
-  const pk::TextBounds lb = pk::measureText(&BusyRegular5, label);
-  const pk::TextBounds vb = pk::measureText(&BusyBold7, num);
-  // Общая базовая линия — по цифрам: прочерк ниже цифр ростом, по нему не выравниваем.
-  const pk::TextBounds digit = pk::measureText(&BusyBold7, "0");
-  const int baseline = y + (10 - digit.height) / 2 - digit.top;
-  const int left = x + (w - (lb.width + 1 + vb.width)) / 2;
-  pk::drawText(c, &BusyRegular5, left, baseline + lb.top, label, kGrey, 255, kTextShadow);
-  pk::drawText(c, &BusyBold7, left + lb.width + 1, baseline + vb.top, num, isnan(value) ? kOff : color, 255, kTextShadow);
-}
-
-void printerStatus(pk::Canvas &c, const char *label, Rgb top, Rgb bottom, bool lit) {
-  pk::PlateStyle plate;
-  plate.radius = 3;
-  plate.fill = pk::Paint::gradient(top, bottom, pk::Dir::Vertical);
-  pk::drawPlate(c, 64, kRowY[2], 64, 10, plate);
-  textIn(c, &BusyBold7, 64, kRowY[2], 64, 10, label, lit ? kWhite : kDim);
-}
-
-// Плашка во всю высоту, как у температуры камеры: крупное число, справа
-// единица и подпись; progress 0…1 — полоса по нижней кромке, меньше нуля — нет.
-void bigPlate(pk::Canvas &c, Rgb top, Rgb bottom, const char *num, const char *unit, const char *sub,
-              float progress, bool shine, uint32_t now) {
-  constexpr int w = 63, h = 32;
-  pk::PlateStyle plate;
-  plate.radius = 5;
-  plate.fill = pk::Paint::gradient(top, bottom, pk::Dir::Vertical);
-  plate.bevel = 40;
-  pk::drawPlate(c, 0, 0, w, h, plate);
-  if (shine) {
-    pk::Shine sh;
-    sh.pauseMs = 2600;
-    pk::drawShine(c, 0, 0, w, h, plate.radius, sh, now);
-  }
-  const bool strip = progress >= 0;
-  const pk::TextBounds b = pk::measureText(&BusyBold10, num, 2);
-  const int side = 13; // место под единицу и подпись справа от числа
-  const int left = (w - (b.width + side)) / 2;
-  const int y = (h - (strip ? 4 : 0) - b.height) / 2;
-  pk::drawText(c, &BusyBold10, left, y, num, kWhite, 255, kTextShadow, 2);
-  pk::drawText(c, &BusySuperscript7, left + b.width + 1, y, unit, kWhite, 170, kTextShadow);
-  if (sub) pk::drawText(c, &BusyRegular7, left + b.width + 1, y + b.height - 7, sub, kWhite, 170, kTextShadow);
-  if (!strip) return;
-  const int sw = w - 6;
-  for (int px = 0; px < sw; ++px)
-    for (int py = 0; py < 2; ++py) {
-      const bool filled = px < sw * progress;
-      c.blend(3 + px, h - 4 + py, filled ? kWhite : pk::kBlack, filled ? 230 : 90);
-    }
-}
-
-// Сколько принтер не отвечает: «5 min», «2 h», «3 d».
-void agoText(char *out, size_t cap, int32_t s) {
-  if (s < 0) strlcpy(out, "--", cap);
-  else if (s < 60) strlcpy(out, "<1 min", cap);
-  else if (s < 3600) snprintf(out, cap, "%ld min", (long)(s / 60));
-  else if (s < 86400) snprintf(out, cap, "%ld h", (long)(s / 3600));
-  else snprintf(out, cap, "%ld d", (long)(s / 86400));
-}
-
-// Верхняя строка: имя принтера, а во время печати по очереди с ним — название
-// задания. Длинное идёт бегущей строкой и показывается до конца.
-void printerTitle(pk::Canvas &c, const feed::Item &item, uint32_t now) {
-  constexpr int x = 66, w = 61;
-  constexpr uint32_t kNameMs = 4000;
-  const char *job = item.printer.job;
-  if (!*job) {
-    pk::drawTextBox(c, &BusyRegular7, x, 1, w, item.name, kDim, pk::Align::Right, now, 255, kTextShadow);
-    return;
-  }
-  // Как у drawTextBox: пауза 1,5 с на краях, 45 мс на точку.
-  const int overflow = max(0, pk::measureText(&BusyRegular7, job).width - w);
-  const uint32_t jobMs = overflow ? 3000 + overflow * 45 : kNameMs;
-  const uint32_t t = (now - item.receivedMs) % (kNameMs + jobMs);
-  if (t < kNameMs) pk::drawTextBox(c, &BusyRegular7, x, 1, w, item.name, kDim, pk::Align::Right, now, 255, kTextShadow);
-  else pk::drawTextBox(c, &BusyRegular7, x, 1, w, job, kDim, pk::Align::Right, t - kNameMs, 255, kTextShadow);
-}
-
-void screenPrinter(pk::Canvas &c, const feed::Item &item, uint32_t now) {
-  const feed::Printer &p = item.printer;
-  // Между пакетами время досчитывается на панели.
-  const int32_t since = (int32_t)((now - item.receivedMs) / 1000);
-  const char *mode = item.mode;
-  char num[8], str[12];
-  printerTitle(c, item, now);
-
-  if (strcmp(mode, "OFFLINE") == 0) {
-    pk::PlateStyle plate;
-    plate.radius = 5;
-    plate.fill = pk::Paint::gradient(kDarkTop, kDarkBottom, pk::Dir::Vertical);
-    plate.bevel = 20;
-    pk::drawPlate(c, 0, 0, 63, 32, plate);
-    if (const idryer::PixelIcon *icon = idryer::pixelIconOf("pr")) drawIcon(c, *icon, 23, 8, kGrey, 2);
-    agoText(str, sizeof(str), p.agoS < 0 ? -1 : p.agoS + since);
-    textIn(c, &BusyRegular7, 64, kRowY[1], 64, 10, str, kGrey);
-    printerStatus(c, "OFFLINE", kDarkTop, kDarkBottom, false);
-    return;
-  }
-
-  const bool printing = strcmp(mode, "PRINTING") == 0;
-  if (printing || strcmp(mode, "PAUSED") == 0) {
-    const int pct = p.progress < 0 ? -1 : min<int>(p.progress, 100);
-    if (pct >= 0) snprintf(num, sizeof(num), "%d", pct);
-    else strlcpy(num, "--", sizeof(num));
-    bigPlate(c, printing ? kHotTop : kPauseTop, printing ? kHotBottom : kPauseBottom, num, "%", nullptr,
-             pct >= 0 ? pct / 100.0f : 0, printing, now);
-    if (!printing) {
-      printerTemp(c, kColX[2], kRowY[1], 31, "E", p.e, kWhite);
-      printerTemp(c, kColX[3], kRowY[1], 32, "HB", p.hb, kWhite);
-      printerStatus(c, "PAUSED", kPauseTop, kPauseBottom, false);
-      return;
-    }
-    // Остаток: иконка часов и время.
-    const int32_t left = p.remainS < 0 ? -1 : max<int32_t>(0, p.remainS - since);
-    if (left >= 0) {
-      const int32_t mins = (left + 59) / 60;
-      snprintf(str, sizeof(str), "%ld:%02ld", (long)(mins / 60), (long)(mins % 60));
-    } else {
-      strlcpy(str, "--:--", sizeof(str));
-    }
-    const int tw = pk::measureText(&BusyBold7, str).width;
-    const int x = 64 + (64 - (9 + tw)) / 2;
-    if (const idryer::PixelIcon *icon = idryer::pixelIconOf("ck")) drawIcon(c, *icon, x, kRowY[1] + 1, kDim);
-    textIn(c, &BusyBold7, x + 9, kRowY[1], tw, 10, str, left >= 0 ? kWhite : kOff, pk::Align::Left);
-    printerTemp(c, kColX[2], kRowY[2], 31, "E", p.e, kOrange);
-    printerTemp(c, kColX[3], kRowY[2], 32, "HB", p.hb, kOrange);
-    return;
-  }
-
-  // Ожидание, завершение, отмена: температура сопла крупно.
-  if (isnan(p.e)) strlcpy(num, "--", sizeof(num));
-  else snprintf(num, sizeof(num), "%d", (int)lroundf(p.e));
-  bigPlate(c, kIdleTop, kIdleBottom, num, "C", "E", -1, false, now);
-  printerTemp(c, kColX[2], kRowY[1], 31, "HB", p.hb, kDim);
-  if (!isnan(p.ch)) printerTemp(c, kColX[3], kRowY[1], 32, "CH", p.ch, kDim);
-  if (strcmp(mode, "DONE") == 0) printerStatus(c, "DONE", kDoneTop, kDoneBottom, true);
-  else printerStatus(c, strcmp(mode, "CANCELLED") == 0 ? "CANCELLED" : strcmp(mode, "IDLE") == 0 ? "IDLE" : "--",
-                     kPauseTop, kPauseBottom, false);
-}
 } // namespace
+
+// Служебный экран: набор экранов с портала ещё не получен. Имя элемента по центру.
+void screenWaiting(pk::Canvas &c, const feed::Item &item, uint32_t now) {
+  pk::drawTextBox(c, &BusyRegular7, 2, 11, 124, item.name, kDim, pk::Align::Center, now, 255, kTextShadow);
+}
 
 // Служебный экран ошибки: не настраивается и заменяет все экраны устройства.
 // Красная заливка, предупреждение и имя сверху, код ошибки — как его прислало
@@ -1272,15 +954,10 @@ void screenFault(pk::Canvas &c, const feed::Item &item, uint32_t now) {
 
 int nextPage(const feed::Item &item, int from) {
   if (item.error[0]) return from < 0 ? 0 : -1;
-  // Принтер без своих экранов — встроенный экран принтера.
-  if (item.isPrinter && item.screenCount == 0) return from < 0 ? 0 : -1;
-  if (item.screenCount > 0) {
-    for (int p = from + 1; p < item.screenCount; ++p)
-      if (layoutAvailable(item.screens[p], item)) return p;
-    return -1;
-  }
-  for (int p = from + 1; p < kPageCount; ++p)
-    if (builtinAvailable((Page)p, item)) return p;
+  // Набора ещё нет — один служебный экран ожидания.
+  if (item.screenCount == 0) return from < 0 ? 0 : -1;
+  for (int p = from + 1; p < item.screenCount; ++p)
+    if (layoutAvailable(item.screens[p], item)) return p;
   return -1;
 }
 
@@ -1330,48 +1007,13 @@ void draw(pk::Canvas &canvas, int page, const feed::Item &item, uint32_t nowMs) 
     screenFault(canvas, item, nowMs);
     return;
   }
-  if (item.isPrinter && item.screenCount == 0) {
-    screenPrinter(canvas, item, nowMs);
+  if (item.screenCount == 0) {
+    screenWaiting(canvas, item, nowMs);
     return;
   }
-  if (item.screenCount > 0) {
-    if (page < 0 || page >= item.screenCount) return;
-    const layout::Screen &screen = item.screens[page];
-    for (int i = 0; i < screen.cellCount; ++i) drawCell(canvas, screen.cells[i], screen.rows, screen.text, item, nowMs);
-    return;
-  }
-  const View v = makeView(item, item.receivedMs, nowMs);
-
-  char value[10];
-  switch ((Page)page) {
-  case Page::Weight:
-    screenWeight(canvas, v, nowMs);
-    break;
-  case Page::TempChart: {
-    snprintf(value, sizeof(value), "%dC", (int)lroundf(item.temp));
-    // Температура нагревателя — второй линией в той же шкале.
-    const feed::Graph &heater = item.graph[feed::GraphHeaterTemp];
-    chartScreen(canvas, v, "TEMP", value, kOrange, item.graph[feed::GraphTemp], 5, nowMs,
-                heater.has ? &heater : nullptr, kRed);
-    break;
-  }
-  case Page::HumChart:
-    snprintf(value, sizeof(value), "%d%%", (int)lroundf(item.hum));
-    chartScreen(canvas, v, "HUMIDITY", value, kBlue, item.graph[feed::GraphHum], 4, nowMs);
-    break;
-  case Page::WeightChart: {
-    float total = 0;
-    for (int i = 0; i < item.weightCount; ++i) total += item.weight[i];
-    snprintf(value, sizeof(value), "%d", (int)lroundf(total));
-    chartScreen(canvas, v, "WEIGHT", value, kGreen, item.graph[feed::GraphWeight], 6, nowMs);
-    break;
-  }
-  case Page::Details:
-    screenDetails(canvas, v, nowMs);
-    break;
-  default:
-    screenMain(canvas, v, nowMs);
-  }
+  if (page < 0 || page >= item.screenCount) return;
+  const layout::Screen &screen = item.screens[page];
+  for (int i = 0; i < screen.cellCount; ++i) drawCell(canvas, screen.cells[i], screen.rows, screen.text, item, nowMs);
 }
 
 } // namespace screens
