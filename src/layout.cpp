@@ -22,6 +22,7 @@ bool kindOf(char c, Kind &kind) {
   case 'W': kind = Kind::Wifi; return true;
   case 'A': kind = Kind::Anim; return true;
   case 'X': kind = Kind::Text; return true;
+  case 'B': kind = Kind::Plate; return true;
   default: return false;
   }
 }
@@ -44,8 +45,26 @@ Field fieldOf(char c) {
   case '4': return Field::Weight4;
   case 'w': return Field::WeightSum;
   case 'x': return Field::Source;
+  case 'g': return Field::Progress;
+  case 'n': return Field::Name;
   default: return Field::None;
   }
+}
+
+// Ссылка на поле: .N — значение v<N> из пакета, иначе буква поля. Сдвигает указатель.
+bool refOf(const char *&p, Field &field, uint8_t &slot) {
+  if (*p == '.') {
+    int n = 0;
+    for (++p; *p >= '0' && *p <= '9' && n < 100; ++p) n = n * 10 + (*p - '0');
+    if (n < 1 || n > kMaxSlots) return false;
+    field = Field::Slot;
+    slot = (uint8_t)n;
+    return true;
+  }
+  field = fieldOf(*p);
+  if (field == Field::None) return false;
+  ++p;
+  return true;
 }
 
 int hexOf(char c) {
@@ -155,6 +174,8 @@ bool parse(const char *text, Screen &out) {
     cell.align = 1;
     cell.depth = 5;
     cell.textAt = 255;
+    cell.unit2At = 255;
+    cell.capAt = 255;
     for (int i = 0; i < 4; ++i)
       if (p[i] < '0' || p[i] > '9') return false;
     cell.x = p[0] - '0';
@@ -172,7 +193,7 @@ bool parse(const char *text, Screen &out) {
     }
     p += 5;
     if (oldTime) {
-    } else if (cell.kind == Kind::Value && *p == '.') {
+    } else if ((cell.kind == Kind::Value || cell.kind == Kind::Plate) && *p == '.') {
       // Поле-путь: номер значения в пакете элемента.
       int n = 0;
       for (++p; *p >= '0' && *p <= '9' && n < 100; ++p) n = n * 10 + (*p - '0');
@@ -185,7 +206,7 @@ bool parse(const char *text, Screen &out) {
       if (n < 1 || n > kMaxSlots) return false;
       cell.field = Field::Slot;
       cell.slot = (uint8_t)n;
-    } else if (cell.kind == Kind::Value || cell.kind == Kind::Chart) {
+    } else if (cell.kind == Kind::Value || cell.kind == Kind::Chart || cell.kind == Kind::Plate) {
       cell.field = fieldOf(*p);
       if (cell.field == Field::None) return false;
       ++p;
@@ -211,7 +232,8 @@ bool parse(const char *text, Screen &out) {
     // от более нового портала остаётся рабочим.
     while (*p && *p != ';') {
       const char key = *p++;
-      if (key == '\'' && (cell.kind == Kind::Text || cell.kind == Kind::Value)) {
+      if (key == '\'' && (cell.kind == Kind::Text || cell.kind == Kind::Value || cell.kind == Kind::Progress ||
+                          cell.kind == Kind::Plate)) {
         // Текст — до конца ячейки, в общий запас экрана.
         size_t at = 0;
         while (at < sizeof(out.text) && out.text[at]) at += strlen(out.text + at) + 1;
@@ -221,6 +243,16 @@ bool parse(const char *text, Screen &out) {
         if (at + n >= sizeof(out.text)) return false;
         out.text[at + n] = 0;
         cell.textAt = (uint8_t)at;
+        // Плашка: «основное|второе» — вторая единица отдельной строкой.
+        if (cell.kind == Kind::Plate) {
+          uint8_t *slots[2] = {&cell.unit2At, &cell.capAt};
+          int found = 0;
+          for (size_t i = 0; i < n && found < 2; ++i)
+            if (out.text[at + i] == '|') {
+              out.text[at + i] = 0;
+              *slots[found++] = (uint8_t)(at + i + 1);
+            }
+        }
         break;
       }
       if (key == '#') {
@@ -246,6 +278,10 @@ bool parse(const char *text, Screen &out) {
           if (*p < 'a' || *p > 'z') return false;
           cell.icon[i] = *p;
         }
+      } else if (key == 'e' && cell.kind == Kind::Plate) {
+        if (!refOf(p, cell.field2, cell.slot2)) return false;
+      } else if (key == 'q' && cell.kind == Kind::Plate) {
+        if (!refOf(p, cell.barField, cell.barSlot)) return false;
       } else if (key == 'g' && (*p == 'd' || *p == 'h' || *p == 'v' || *p == 'r')) {
         cell.shine = *p++;
       } else if (*p >= '0' && *p <= '9') {
@@ -258,6 +294,7 @@ bool parse(const char *text, Screen &out) {
         else if (key == 'b' && value <= 2) cell.back = value;
         else if (key == 'r') cell.modeColor = value != 0;
         else if (key == 'k' && value <= 2) cell.format = value;
+        else if (key == 'z' && value <= 4) cell.variant = value;
       }
     }
     out.cells[out.cellCount++] = cell;

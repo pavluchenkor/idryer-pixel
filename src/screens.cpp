@@ -360,6 +360,15 @@ FieldText fieldText(const feed::Member &it, Field field, const View &v) {
     number("WEIGHT", it.weightCount > 0, total, "", kGreen);
     break;
   }
+  case Field::Progress: number("PROGRESS", v.progress >= 0, v.progress * 100, "%", kOrange); break;
+  case Field::Name:
+    r.label = "NAME";
+    r.has = it.name[0] != 0;
+    if (r.has) {
+      strlcpy(r.text, it.name, sizeof(r.text));
+      r.color = kWhite;
+    }
+    break;
   case Field::Source:
     r.label = "VALUE";
     r.has = it.source[0] != 0;
@@ -374,6 +383,61 @@ FieldText fieldText(const feed::Member &it, Field field, const View &v) {
 }
 
 Rgb rgbOf(const layout::Color &c) { return {c.r, c.g, c.b}; }
+
+// Значение ссылки виджета (поле устройства или поле-путь): число отдельно от
+// единицы («55C» → «55» и «C»). has == false — значения нет.
+struct RefText {
+  char num[25];
+  char unit[4];
+  bool has;
+};
+
+RefText refText(const feed::Item &item, const feed::Member &it, const View &v, Field field, uint8_t slot, uint8_t format) {
+  RefText r{"--", "", false};
+  if (field == Field::None) return r;
+  if (field == Field::Slot) {
+    const feed::SlotValue &s = item.slots[slot - 1];
+    if (!s.has) return r;
+    r.has = true;
+    if (s.isText) {
+      strlcpy(r.num, s.text, sizeof(r.num));
+    } else if (format) {
+      const long sec = max(0L, lroundf(s.num));
+      if (format == 1) snprintf(r.num, sizeof(r.num), "%ld:%02ld", (sec + 59) / 60 / 60, (sec + 59) / 60 % 60);
+      else snprintf(r.num, sizeof(r.num), "%ld:%02ld", sec / 60, sec % 60);
+    } else {
+      snprintf(r.num, sizeof(r.num), "%d", (int)lroundf(s.num));
+    }
+    return r;
+  }
+  const FieldText f = fieldText(it, field, v);
+  if (!f.has) return r;
+  r.has = true;
+  strlcpy(r.num, f.text, sizeof(r.num));
+  const size_t n = strlen(r.num);
+  size_t k = n;
+  while (k > 0 && !isdigit((unsigned char)r.num[k - 1])) --k;
+  // Единица — только то, что дописывает fieldText: «C» или «%».
+  if (k > 0 && k < n && n - k == 1 && (r.num[k] == 'C' || r.num[k] == '%') &&
+      (isdigit((unsigned char)r.num[0]) || r.num[0] == '-')) {
+    strlcpy(r.unit, r.num + k, sizeof(r.unit));
+    r.num[k] = 0;
+  }
+  return r;
+}
+
+// Доля полосы виджета, 0…1; меньше нуля — полосы нет или значения нет.
+float refShare(const feed::Item &item, const feed::Member &it, const View &v, Field field, uint8_t slot) {
+  if (field == Field::None) return -1;
+  if (field == Field::Slot) {
+    const feed::SlotValue &s = item.slots[slot - 1];
+    return s.has && !s.isText ? constrain(s.num, 0.0f, 100.0f) / 100.0f : -1;
+  }
+  if (field == Field::Progress) return v.progress;
+  if (field == Field::Hum) return it.hasHum ? constrain(it.hum, 0.0f, 100.0f) / 100.0f : -1;
+  if (field == Field::Power) return it.hasPower ? constrain(it.power, 0.0f, 100.0f) / 100.0f : -1;
+  return -1;
+}
 
 // Заливка плашки: на цвет накладывается маска яркости — сверху светлее, книзу
 // темнее. depth 0…9 — глубина маски; 5 — как у встроенных экранов.
@@ -525,7 +589,8 @@ void iconIn(pk::Canvas &c, const layout::Cell &cell, const Box &b, Rgb color) {
 }
 
 void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, const layout::Cell &cell,
-               const char *label = nullptr, const char *unit = nullptr, bool scroll = false, uint32_t now = 0) {
+               const char *label = nullptr, const char *unit = nullptr, bool scroll = false, uint32_t now = 0,
+               bool unitFirst = false) {
   // На плашке текст дышит: пиксель сверху и снизу. 7-пиксельные шрифты на
   // 8-пиксельной плашке не помещаются — берётся следующий меньший.
   const Box box = cell.back == 1 ? Box{cellBox.x, cellBox.y + 1, cellBox.w, cellBox.h - 2} : cellBox;
@@ -544,9 +609,14 @@ void sizedText(pk::Canvas &c, const Box &cellBox, const char *text, Rgb color, c
   const int top = withLabel ? b.y + 8 : b.y;
   const int height = withLabel ? b.h - 8 : b.h;
   // Единица — мелким шрифтом справа от значения, вместе с ним выравнивается.
-  const bool hasUnit = unit && *unit && !hasIcon;
+  bool hasUnit = unit && *unit && !hasIcon;
   char both[48];
   snprintf(both, sizeof(both), "%s%s", text, hasUnit ? unit : "");
+  // unitFirst: с единицей шрифт пришлось бы уменьшить, а без неё нет — единица не рисуется.
+  if (hasUnit && unitFirst && fitFont(wanted, b, height, both) != fitFont(wanted, b, height, text)) {
+    hasUnit = false;
+    strlcpy(both, text, sizeof(both));
+  }
   const FontStep f = kFonts[scroll ? fitFontHeight(wanted, height, text) : fitFont(wanted, b, height, hasUnit ? both : text)];
   const pk::Align align = cell.align == 0 ? pk::Align::Left : cell.align == 2 ? pk::Align::Right : pk::Align::Center;
   if (withLabel) textIn(c, &BusyTiny, b.x + 1, b.y, b.w - 2, 7, label, kGrey, align);
@@ -607,6 +677,172 @@ bool cellBackdrop(pk::Canvas &c, const layout::Cell &cell, const Box &box, int r
         if (cov) c.blend(x, y, Rgb{(uint8_t)(f.r + 0.5f), (uint8_t)(f.g + 0.5f), (uint8_t)(f.b + 0.5f)}, cov);
       },
       backdrop::Area{box.x, box.y, box.x + box.w, box.y + box.h});
+}
+
+// ── Виджеты ──────────────────────────────────────────────────────────────────
+// Один набор слотов — основное значение, второе значение, полоса, подпись — и
+// несколько компоновок (cell.variant). Данные привязываются полем к каждому слоту.
+// Цвета виджетов пока зелёные: так их видно среди встроенных элементов.
+constexpr Rgb kWidgetInk = {150, 235, 170};
+constexpr Rgb kWidgetFill = {52, 199, 89};
+
+pk::Align alignOf(uint8_t align) { return align == 0 ? pk::Align::Left : align == 2 ? pk::Align::Right : pk::Align::Center; }
+
+// Полоса в 2 px у нижней кромки области: залитая часть — цветом, остальное — тёмным.
+void thinBar(pk::Canvas &c, int x, int y, int w, float share, Rgb ink) {
+  for (int px = 0; px < w; ++px)
+    for (int py = 0; py < 2; ++py) {
+      const bool filled = px < w * share;
+      c.blend(x + px, y + py, filled ? ink : pk::kBlack, filled ? 230 : 90);
+    }
+}
+
+void drawWidget(pk::Canvas &c, const layout::Cell &cell, const char *text, const feed::Item &item,
+                const feed::Member &it, const View &v, const Box &b, const Box &pb, bool back, bool hasFore, Rgb fore,
+                Rgb custom, uint32_t now) {
+  const RefText main = refText(item, it, v, cell.field, cell.slot, cell.format);
+  const RefText second = refText(item, it, v, cell.field2, cell.slot2, 0);
+  const float share = refShare(item, it, v, cell.barField, cell.barSlot);
+  const char *own1 = cell.textAt < 64 ? text + cell.textAt : "";
+  const char *own2 = cell.unit2At < 64 ? text + cell.unit2At : "";
+  const char *cap = cell.capAt < 64 ? text + cell.capAt : "";
+  char unit1[25], sub[28] = "";
+  strlcpy(unit1, *own1 ? own1 : main.unit, sizeof(unit1));
+  if (second.has) snprintf(sub, sizeof(sub), "%s%s", second.num, own2);
+  const Rgb ink = cell.hasTextColor ? fore : cell.variant == 0 ? kWhite : hasFore ? fore : kWidgetInk;
+
+  switch (cell.variant) {
+  default:
+  case 0: {
+    // Плашка: крупное основное значение, справа единица и второе значение,
+    // сверху подпись (если помещается), по нижней кромке полоса.
+    if (!back) {
+      pk::PlateStyle plate;
+      plate.radius = pk::fitRadius(pb.w, pb.h, b.h >= 32 ? 5 : 4);
+      plate.fill = cell.hasColor && !v.fault ? maskPaint(custom, cell.depth)
+                 : v.fault               ? modePaint(v, kIdleTop, kIdleBottom)
+                                         : pk::Paint::gradient({52, 199, 89}, {12, 72, 30}, pk::Dir::Vertical);
+      plate.bevel = 40;
+      pk::drawPlate(c, pb.x, pb.y, pb.w, pb.h, plate);
+    }
+    const int capH = *cap && b.h >= 21 ? 8 : 0;
+    if (capH) textIn(c, &BusyTiny, b.x + 1, b.y + 1, b.w - 2, 7, cap, ink, alignOf(cell.align));
+    const int stripH = share >= 0 ? 4 : 0;
+    const int h = b.h - capH;
+    const bool room = h >= 24; // справа от числа место и под единицу, и под второе значение
+    // Единица уходит первой, затем уменьшается шрифт.
+    uint8_t sel = cell.size ? cell.size : (h >= 32 ? 8 : h >= 15 ? 7 : 5);
+    bool withUnit = true;
+    pk::TextBounds nb;
+    int side = 0;
+    for (;;) {
+      nb = pk::measureText(kFonts[sel].font, main.num, kFonts[sel].scale);
+      const int uw = withUnit && *unit1 ? pk::measureText(&BusySuperscript7, unit1).width : 0;
+      const int sw = room && *sub ? pk::measureText(&BusyRegular7, sub).width : 0;
+      side = max(uw, sw);
+      if ((nb.width + (side ? side + 1 : 0) <= b.w - 4 && nb.height <= h - stripH - 2) || sel <= 1) break;
+      if (withUnit && *unit1) withUnit = false;
+      else --sel;
+    }
+    const int left = b.x + (b.w - (nb.width + (side ? side + 1 : 0))) / 2;
+    const int top = b.y + capH + (h - stripH - nb.height) / 2;
+    pk::drawText(c, kFonts[sel].font, left, top, main.num, ink, 255, kTextShadow, kFonts[sel].scale);
+    if (withUnit && *unit1) pk::drawText(c, &BusySuperscript7, left + nb.width + 1, top, unit1, ink, 170, kTextShadow);
+    if (room && *sub) pk::drawText(c, &BusyRegular7, left + nb.width + 1, top + nb.height - 7, sub, ink, 170, kTextShadow);
+    if (stripH) thinBar(c, pb.x + 3, pb.y + pb.h - 4, pb.w - 6, share, ink);
+    break;
+  }
+  case 1: {
+    // Строка: подпись, число, единица и второе значение в одну линию; полоса тонкая внизу.
+    const int barH = share >= 0 && b.h >= 10 ? 3 : 0;
+    const int h = b.h - barH;
+    uint8_t sel = cell.size ? cell.size : (h >= 14 ? 7 : h >= 9 ? 5 : 2);
+    const int capW = *cap ? pk::measureText(&BusyTiny, cap).width + 2 : 0;
+    bool withUnit = true, withSub = true;
+    pk::TextBounds nb;
+    int uw = 0, sw = 0;
+    for (;;) {
+      nb = pk::measureText(kFonts[sel].font, main.num, kFonts[sel].scale);
+      uw = withUnit && *unit1 ? pk::measureText(&BusySuperscript7, unit1).width + 1 : 0;
+      sw = withSub && *sub ? pk::measureText(&BusyRegular7, sub).width + 3 : 0;
+      if (capW + nb.width + uw + sw <= b.w - 3 && nb.height <= h) break;
+      if (withUnit && *unit1) withUnit = false;
+      else if (withSub && *sub) withSub = false;
+      else if (sel > 1) --sel;
+      else break;
+    }
+    const int total = capW + nb.width + uw + sw;
+    const int left = cell.align == 0 ? b.x + 1 : cell.align == 2 ? b.x + b.w - 1 - total : b.x + (b.w - total) / 2;
+    const int top = b.y + (h - nb.height) / 2;
+    if (capW) pk::drawText(c, &BusyTiny, left, b.y + (h - pk::measureText(&BusyTiny, cap).height) / 2, cap, ink, 170, kTextShadow);
+    pk::drawText(c, kFonts[sel].font, left + capW, top, main.num, ink, 255, kTextShadow, kFonts[sel].scale);
+    if (uw) pk::drawText(c, &BusySuperscript7, left + capW + nb.width + 1, top, unit1, ink, 170, kTextShadow);
+    if (sw) pk::drawText(c, &BusyRegular7, left + capW + nb.width + uw + 3, top + nb.height - 7, sub, ink, 170, kTextShadow);
+    if (barH) thinBar(c, b.x + 2, b.y + b.h - 2, b.w - 4, share, ink);
+    break;
+  }
+  case 2: {
+    // Пара: «основное / второе» одной строкой, второе мельче.
+    const int barH = share >= 0 && b.h >= 10 ? 3 : 0;
+    const int h = b.h - barH;
+    uint8_t sel = cell.size ? cell.size : (h >= 14 ? 7 : h >= 9 ? 5 : 2);
+    bool withUnit = true;
+    char a[40], d[40];
+    pk::TextBounds na, nd, ns;
+    uint8_t small = 1;
+    for (;;) {
+      snprintf(a, sizeof(a), "%s%s", main.num, withUnit ? unit1 : "");
+      snprintf(d, sizeof(d), "%s%s", second.has ? second.num : "--", withUnit ? own2 : "");
+      small = sel > 1 ? sel - 1 : 1;
+      na = pk::measureText(kFonts[sel].font, a, kFonts[sel].scale);
+      nd = pk::measureText(kFonts[small].font, d, kFonts[small].scale);
+      ns = pk::measureText(kFonts[small].font, "/", kFonts[small].scale);
+      if (na.width + ns.width + nd.width + 2 <= b.w - 3 && na.height <= h) break;
+      if (withUnit && (*unit1 || *own2)) withUnit = false;
+      else if (sel > 1) --sel;
+      else break;
+    }
+    const int total = na.width + ns.width + nd.width + 2;
+    const int left = cell.align == 0 ? b.x + 1 : cell.align == 2 ? b.x + b.w - 1 - total : b.x + (b.w - total) / 2;
+    const int top = b.y + (h - na.height) / 2;
+    const int base = top + na.height;
+    pk::drawText(c, kFonts[sel].font, left, top, a, ink, 255, kTextShadow, kFonts[sel].scale);
+    pk::drawText(c, kFonts[small].font, left + na.width + 1, base - ns.height, "/", ink, 170, kTextShadow, kFonts[small].scale);
+    pk::drawText(c, kFonts[small].font, left + na.width + ns.width + 2, base - nd.height, d, ink, second.has ? 220 : 90,
+                 kTextShadow, kFonts[small].scale);
+    if (barH) thinBar(c, b.x + 2, b.y + b.h - 2, b.w - 4, share, ink);
+    break;
+  }
+  case 3: {
+    // Шкала: полоса почти во всю ячейку, поверх неё значение. Без поля полосы — по основному.
+    const float s = share >= 0 ? share : refShare(item, it, v, cell.field, cell.slot);
+    const int bh = min(b.h - 2, 12), by = b.y + (b.h - bh) / 2, bx = b.x + 2, bw = b.w - 4;
+    const int fill = s > 0 ? (int)(bw * s) : 0;
+    const Rgb color = cell.hasColor ? custom : kWidgetFill;
+    for (int px = 0; px < bw; ++px)
+      for (int py = 0; py < bh; ++py) c.blend(bx + px, by + py, px < fill ? color : kOff, px < fill ? 255 : 160);
+    char str[40];
+    snprintf(str, sizeof(str), "%s%s", main.num, unit1);
+    const Box area{bx, by, bw, bh};
+    const uint8_t sel = fitFont(cell.size ? cell.size : (bh >= 11 ? 5 : 2), area, bh, str);
+    const pk::TextBounds m = pk::measureText(kFonts[sel].font, str, kFonts[sel].scale);
+    pk::drawText(c, kFonts[sel].font, bx + (bw - m.width) / 2, by + (bh - m.height) / 2, str,
+                 cell.hasTextColor ? fore : kWhite, 255, kTextShadow, kFonts[sel].scale);
+    break;
+  }
+  case 4: {
+    // Заголовок: основной текст, раз в 4 с его сменяет второй; длинное идёт бегущей строкой.
+    const bool alt = second.has && ((now / 4000) & 1);
+    const char *t = alt || !main.has ? second.num : main.num;
+    uint8_t s = cell.size ? cell.size : (b.h >= 10 ? 4 : 2);
+    while (s > 1 && pk::measureText(kFonts[s].font, t, kFonts[s].scale).height > b.h) --s;
+    const int textH = pk::measureText(kFonts[s].font, t, kFonts[s].scale).height;
+    pk::drawTextBox(c, kFonts[s].font, b.x + 2, b.y + max(0, (b.h - textH) / 2), b.w - 3, t, ink,
+                    cell.align == 0 ? pk::Align::Left : cell.align == 2 || cell.x + cell.w == 4 ? pk::Align::Right : pk::Align::Center,
+                    now, 255, kTextShadow, kFonts[s].scale);
+    break;
+  }
+  }
 }
 
 // text — тексты ячеек X этого экрана (layout::Screen::text).
@@ -702,6 +938,9 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char 
       sizedText(c, b, str, cell.hasTextColor ? fore : kWhite, text);
     }
     break;
+  case Kind::Plate:
+    drawWidget(c, cell, text, item, it, v, b, pb, back, hasFore, fore, custom, now);
+    break;
   case Kind::Value: {
     if (cell.field == Field::Slot) {
       // Поле-путь: значение по номеру из пакета элемента, без подписи.
@@ -727,8 +966,12 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char 
     break;
   }
   case Kind::Progress: {
-    // Полоса по центру ячейки; без заданной длительности — пустая.
-    const int bh = min(b.h, 6), by = b.y + (b.h - bh) / 2, bw = b.w - 4, bx = b.x + 2;
+    // Одна строка сетки — только полоса по центру. Две и больше — значение над
+    // полосой, шрифт и единица как у значения. Без заданной длительности полоса пустая.
+    const bool withValue = cell.h >= 2;
+    // Со значением полоса тонкая, как в плашке температуры: 2 px на 4 px выше низа.
+    const int bh = withValue ? 2 : min(b.h, 6), by = withValue ? b.y + b.h - 4 : b.y + (b.h - bh) / 2;
+    const int bw = withValue ? b.w - 6 : b.w - 4, bx = withValue ? b.x + 3 : b.x + 2;
     float share = v.progress;
     if (cell.field == layout::Field::Slot) {
       const feed::SlotValue &s = item.slots[cell.slot - 1];
@@ -739,6 +982,14 @@ void drawCell(pk::Canvas &c, const layout::Cell &cell, uint8_t rows, const char 
     for (int px = 0; px < bw; ++px)
       for (int py = 0; py < bh; ++py)
         c.blend(bx + px, by + py, px < fill ? color : kOff, px < fill ? 255 : 160);
+    if (withValue) {
+      if (share >= 0) snprintf(str, sizeof(str), "%d", (int)lroundf(share * 100));
+      else strlcpy(str, "--", sizeof(str));
+      layout::Cell valueCell = cell;
+      valueCell.label = 0;
+      sizedText(c, Box{b.x, b.y, b.w, b.h - 6}, str, share >= 0 ? (hasFore ? fore : kWhite) : kOff, valueCell, nullptr,
+                cell.textAt < 64 ? text + cell.textAt : nullptr, false, 0, true);
+    }
     break;
   }
   case Kind::Wifi: {
