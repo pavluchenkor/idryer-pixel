@@ -76,10 +76,11 @@ constexpr int kPanelCount = PIXEL_PANEL_CHAIN;
 #define PIXEL_I2S_BCLK_PIN 13
 #define PIXEL_I2S_LRC_PIN 14
 #define PIXEL_I2S_DIN_PIN 21
-// На проводах без буфера 20 МГц искажают изображение, рабочая частота — 16 МГц.
-// На ней библиотека матрицы огрубляет один младший бит цвета.
+// Рабочая частота — 20 МГц, при аккуратной короткой проводке. На плохих проводах
+// 20 МГц срывает картинку: тогда HZ_16M, но библиотека матрицы огрубляет на ней
+// один младший бит цвета. Значение задаёт platformio.ini.
 #ifndef PIXEL_PANEL_CLOCK
-#define PIXEL_PANEL_CLOCK HZ_16M
+#define PIXEL_PANEL_CLOCK HZ_20M
 #endif
 
 #else
@@ -102,7 +103,9 @@ inline MatrixPanel_I2S_DMA *panelCreate() {
   MatrixPanel_I2S_DMA *display = new MatrixPanel_I2S_DMA(config);
   display->begin();
 #ifdef PIXEL_PANEL_DRIVE
-  // ОПЫТ: слабее драйвер выводов — мягче фронты, меньше помех для Wi-Fi.
+  // ОПЫТ Сила выходного каскада выводов ESP32 (0…3, слабее →
+  // сильнее; без флага — ступень SDK по умолчанию). Идея: слабее каскад — мягче
+  // фронты — меньше помех Wi-Fi от шины панели. Результат не подтвержден.
   for (int pin : {PIXEL_R1_PIN, PIXEL_G1_PIN, PIXEL_B1_PIN, PIXEL_R2_PIN, PIXEL_G2_PIN, PIXEL_B2_PIN, PIXEL_A_PIN,
                   PIXEL_B_PIN, PIXEL_C_PIN, PIXEL_D_PIN, PIXEL_LAT_PIN, PIXEL_OE_PIN, PIXEL_CLK_PIN})
     if (pin >= 0) gpio_set_drive_capability((gpio_num_t)pin, (gpio_drive_cap_t)PIXEL_PANEL_DRIVE);

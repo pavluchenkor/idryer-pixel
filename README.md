@@ -90,7 +90,7 @@ HUB75 pin numbering runs in a zigzag: pin 1 and pin 2 are in the same column, pi
 4. Connect the ground of the power supply to a GND pin of the board.
 5. Connect the board to the computer through the port marked **UART**.
 
-Keep the signal wires shorter than 20 cm. The panel clock is 16 MHz in this variant; at 20 MHz the image is corrupted on unbuffered wires.
+Keep the signal wires short and tidy, no longer than 20 cm. The panel clock is 20 MHz. If you cannot make proper wiring and the image breaks up or shows artifacts at 20 MHz, set 16 MHz: change the value of the `-DPIXEL_PANEL_CLOCK` flag to `HZ_16M` in `platformio.ini`. At 16 MHz the matrix library coarsens one least-significant color bit.
 
 #### Sound amplifier
 
