@@ -192,6 +192,25 @@ void drawStatus(LinkState state, uint32_t now) {
   if (qrShown) drawSetupQr();
 
   textIn(&BusyRegular7, left + 2, 0, 90 - left, 10, "iDryer Pixel", {190, 190, 190}, pk::Align::Left);
+  // Версия прошивки — по центру первой строки, между названием и сигналом, на
+  // базовой линии названия. Отладочный суффикс не помещается — только номер.
+  {
+    const pk::TextBounds title = pk::measureText(&BusyRegular7, "iDryer Pixel");
+    const int baseline = (10 - title.height) / 2 - title.top;
+    const int from = left + 2 + title.width + 4, to = 112;
+    const char *ver = VERSION_STR;
+    pk::TextBounds vb = pk::measureText(&BusyRegular7, ver);
+    char num[16];
+    if (vb.width > to - from) {
+      snprintf(num, sizeof(num), "%d.%d.%d", VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH);
+      ver = num;
+      vb = pk::measureText(&BusyRegular7, ver);
+    }
+    int vx = left + width / 2 - vb.width / 2;
+    if (vx + vb.width > to) vx = to - vb.width;
+    if (vx < from) vx = from;
+    pk::drawText(canvas, &BusyRegular7, vx, baseline + vb.top, ver, {130, 130, 136});
+  }
   pk::drawLevel(canvas, 116, 1, 4, signalLevel(), 2, 8, {48, 209, 88}, {58, 58, 60});
 
   pk::PlateStyle plate;
@@ -312,10 +331,22 @@ void drawTuneRing(uint32_t now) {
   pk::drawRing(canvas, 0, 0, 128, 32, ring, since);
 }
 
+#ifdef PIXEL_DRAW_TEST
+// Стендовая проверка: 'd' по UART останавливает отрисовку и вывод матрицы, 'e' возвращает.
+static volatile bool s_drawOff = false;
+#endif
+
 void renderTask(void *) {
   TickType_t wake = xTaskGetTickCount();
   uint32_t appliedRevision = settings::displayRevision();
   for (;;) {
+#ifdef PIXEL_DRAW_TEST
+    if (s_drawOff) {
+      vTaskDelay(pdMS_TO_TICKS(50));
+      wake = xTaskGetTickCount();
+      continue;
+    }
+#endif
     const uint32_t now = millis();
     if (settings::displayRevision() != appliedRevision) {
       appliedRevision = settings::displayRevision();
@@ -506,6 +537,17 @@ void setup() {
   WiFi.persistent(false);
 
   feed::begin(s_link);
+#ifdef PIXEL_MATRIX_FIRST
+  // ТЕСТ: матрица и звук поднимаются до ядра (Link::begin), то есть до Wi-Fi.
+  settings::begin(s_link);
+  assets::begin(s_link);
+  display = panelCreate();
+  applyDisplaySettings();
+  sound::play("boot");
+  stateSinceMs = millis();
+  xTaskCreatePinnedToCore(renderTask, "render", 5120, nullptr, 2, nullptr, 1);
+  Serial.printf("[TEST] matrix+sound first, at %lums\n", (unsigned long)millis());
+#endif
   // HTTP-принтеры в локальной сети: список и ключи — в NVS панели.
   // Проба опроса меряет соединения сама — модуль ядра ей не мешает.
 #ifndef PIXEL_PRINTER_PROBE
@@ -517,11 +559,17 @@ void setup() {
   idryer::OtaReceiver::markCurrentBootValid();
   s_link.onOtaBegin([]() { s_otaActive = true; });
   s_link.onOtaAbort([]() { s_otaActive = false; });
+#ifndef PIXEL_MATRIX_FIRST
   settings::begin(s_link);
   assets::begin(s_link);
+#endif
+#if !defined(PIXEL_LATE_MATRIX) && !defined(PIXEL_MATRIX_FIRST)
   display = panelCreate();
   applyDisplaySettings();
+#endif
+#ifndef PIXEL_MATRIX_FIRST
   sound::play("boot");
+#endif
 
   // Отвязка в приложении или на портале: ядро стирает секрет и снова ждёт привязки.
   s_link.onCommand("revoke", [](JsonObjectConst) { s_link.handleRevoke(); });
@@ -536,8 +584,10 @@ void setup() {
   syncUnitMode();
 
   stateSinceMs = millis();
+#if !defined(PIXEL_LATE_MATRIX) && !defined(PIXEL_MATRIX_FIRST)
   // Стек по замеру: занято до 3,2 КБ, с анимацией тоже.
   xTaskCreatePinnedToCore(renderTask, "render", 5120, nullptr, 2, nullptr, 1);
+#endif
 #ifdef PIXEL_PRINTER_PROBE
   printer_probe::begin();
 #endif
@@ -573,6 +623,39 @@ void watchLink(uint32_t now) {
 }
 
 void loop() {
+#ifdef PIXEL_LATE_MATRIX
+  // ТЕСТ: матрица запускается через PIXEL_LATE_MATRIX мс после подключения Wi-Fi.
+  static uint32_t wifiUpAt = 0;
+  if (!display) {
+    if (WiFi.status() == WL_CONNECTED) {
+      if (!wifiUpAt) wifiUpAt = millis();
+    } else {
+      wifiUpAt = 0;
+    }
+    if (wifiUpAt && millis() - wifiUpAt >= (uint32_t)PIXEL_LATE_MATRIX) {
+      display = panelCreate();
+      applyDisplaySettings();
+      stateSinceMs = millis();
+      xTaskCreatePinnedToCore(renderTask, "render", 5120, nullptr, 2, nullptr, 1);
+      Serial.printf("[TEST] matrix started at %lus\n", (unsigned long)(millis() / 1000));
+    }
+  }
+#endif
+#ifdef PIXEL_DRAW_TEST
+  while (Serial.available()) {
+    const int ch = Serial.read();
+    if (ch == 'd' && !s_drawOff) {
+      s_drawOff = true;
+      delay(120);
+      display->stopDMAoutput();
+      Serial.println("[TEST] draw OFF");
+    } else if (ch == 'e' && s_drawOff) {
+      display->resumeDMAoutput();
+      s_drawOff = false;
+      Serial.println("[TEST] draw ON");
+    }
+  }
+#endif
 #ifdef PIXEL_FORGET_BINDING
   // Стендовая сборка: один раз стереть привязку к порталу, чтобы плату можно
   // было привязать к другому (локальному стенду). Wi-Fi сохраняется.

@@ -45,3 +45,8 @@ platformio-device-monitor-*.log
 tools/.stand.env
 tools/.stand_dryer_*.json
 tools/.stand_mode
+
+# Временные файлы замеров и инструментов
+.playwright-mcp/
+docs-export-test/
+cfg_results*.txt
