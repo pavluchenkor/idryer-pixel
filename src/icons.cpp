@@ -58,8 +58,8 @@ const Set *get(const char *id) {
     }
   // Номер файла не меняет содержимого: портал выдаёт новый номер правленой
   // иконке. Поэтому прочитанное не перечитывается.
-  const char *path = assets::iconPath(id);
-  if (!*path) return nullptr;
+  char path[assets::kPathLen];
+  if (!assets::iconPath(id, path)) return nullptr;
   Slot *slot = &s_slots[0];
   for (Slot &s : s_slots)
     if (!s.id[0] || s.used < slot->used) slot = &s;

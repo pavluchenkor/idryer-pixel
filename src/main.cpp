@@ -11,7 +11,6 @@
 
 #include <Arduino.h>
 #include <WiFi.h>
-#include <new>
 #include <iDryer.h>
 #include <ota_receiver.h>
 #include <platform/arduino/EspTouchProvisioner.h>
@@ -34,6 +33,7 @@
 
 #include "alerts.h"
 #include "assets.h"
+#include "boot_confirm.h"
 #include "feed.h"
 #include "printer_probe.h"
 #include "printers_seed.h"
@@ -99,18 +99,14 @@ struct Shown {
   int page = 0;            // номер экрана элемента
   bool operator!=(const Shown &o) const { return item != o.item || generation != o.generation || page != o.page; }
 };
-// Фон экрана — анимация. Проигрыватель (около 5 КБ) живёт в куче, только пока
-// экран с анимацией на панели. Не хватило памяти или нет файла — фон чёрный.
-pk::AnimPlayer *animPlayer = nullptr;
+// Фон экрана — анимация. Проигрыватель один на всё время, буфер кадра (4 КБ)
+// выделен при запуске. Нет файла — фон чёрный.
+pk::AnimPlayer animPlayer;
 char animName[32] = ""; // какой фон сейчас выбран (открыт или ещё ждёт файла)
 uint32_t animRetryMs = 0; // файла нет — когда проверить снова
 
 void closeAnim() {
-  if (animPlayer) {
-    animPlayer->close();
-    delete animPlayer;
-    animPlayer = nullptr;
-  }
+  animPlayer.close();
   animName[0] = 0;
 }
 
@@ -118,24 +114,21 @@ void closeAnim() {
 // (портал его доставляет) — проверка раз в 5 с, пока экран на панели.
 void useAnimation(const char *name, uint32_t now) {
   const bool same = strcmp(name, animName) == 0;
-  if (same && (animPlayer || !*name || (int32_t)(now - animRetryMs) < 0)) return;
+  if (same && (animPlayer.isOpen() || !*name || (int32_t)(now - animRetryMs) < 0)) return;
   closeAnim();
   if (!*name) return;
   strlcpy(animName, name, sizeof(animName));
-  const char *path = assets::pathOf(name);
-  if (!*path) {
+  char path[assets::kPathLen];
+  if (!assets::pathOf(name, path)) {
     if (!same) HAL_LOG_WARN("FEED", "animation %s: no file yet", name);
     animRetryMs = now + 5000;
     return;
   }
-  animPlayer = new (std::nothrow) pk::AnimPlayer();
-  if (animPlayer && animPlayer->open(path)) {
+  if (animPlayer.open(path)) {
     HAL_LOG_INFO("FEED", "animation %s", name);
     return;
   }
   HAL_LOG_WARN("FEED", "animation %s: no memory or bad file", name);
-  delete animPlayer;
-  animPlayer = nullptr;
   animRetryMs = now + 5000;
 }
 Shown shown;
@@ -356,6 +349,7 @@ void renderTask(void *) {
     if (!settings::display().on) {
       canvas.clear();
       canvas.present(display, gammaTable.lut);
+      boot_confirm::frameShown();
       vTaskDelayUntil(&wake, pdMS_TO_TICKS(kFrameMs));
       continue;
     }
@@ -408,9 +402,9 @@ void renderTask(void *) {
       static uint32_t frameMaxUs = 0, frameLogMs = 0;
       const uint32_t t0 = micros();
       screens::drawBackdrop(canvas, feed::current(), shown.page, now);
-      if (animPlayer) {
-        animPlayer->update(now);
-        animPlayer->drawAt(canvas, animBox.x, animBox.y);
+      if (animPlayer.isOpen()) {
+        animPlayer.update(now);
+        animPlayer.drawAt(canvas, animBox.x, animBox.y);
       }
       screens::draw(canvas, shown.page, feed::current(), now);
       screens::drawEffect(canvas, feed::current(), shown.page, now);
@@ -433,6 +427,7 @@ void renderTask(void *) {
     }
     drawTuneRing(now);
     canvas.present(display, gammaTable.lut);
+    boot_confirm::frameShown();
     // Самый долгий кадр за минуту — в журнал: кадр дольше 33 мс оставляет без
     // времени основной цикл (MQTT), и брокер считает панель пропавшей.
     static uint32_t worstMs = 0, worstSince = 0;
@@ -513,6 +508,8 @@ void setup() {
   // Пока выводы I2S висят в воздухе, усилитель шумит.
   sound::begin();
   Serial.begin(115200);
+  // До Wi-Fi и TLS: свободный блок памяти ещё большой.
+  if (!animPlayer.reserve()) Serial.println("[ANIM] no memory for frame buffer");
 
   // Порог детектора просадки питания — 2,84 В. Значение сборки по умолчанию
   // (2,44 В) ниже рабочего диапазона чипа: при питании панели от USB радио
@@ -554,9 +551,9 @@ void setup() {
   s_link.enableHttpPrinters(iDryer::PRINTERS_HTTP_MAX_PIXEL);
 #endif
   s_link.begin();
-  // Приём OTA. Новая прошивка помечает себя рабочей, иначе загрузчик её откатит.
+  // Приём OTA. Новую прошивку подтверждает boot_confirm, когда она поработала.
   idryer::OtaReceiver::instance().begin(&s_link, iDryer::FIRMWARE_PRODUCT_IDRYER_PIXEL);
-  idryer::OtaReceiver::markCurrentBootValid();
+  boot_confirm::begin();
   s_link.onOtaBegin([]() { s_otaActive = true; });
   s_link.onOtaAbort([]() { s_otaActive = false; });
 #ifndef PIXEL_MATRIX_FIRST
@@ -599,7 +596,8 @@ void setup() {
 // Сторож связи. На стенде видели: Wi-Fi подключён (сигнал хороший), а брокер
 // недоступен минутами и панель не видна даже по ping — помогала только
 // перезагрузка. Нет брокера 90 с при живом Wi-Fi — переподключить Wi-Fi;
-// не помогло за 5 минут — перезагрузка (показу это не вредит).
+// не помогло за 5 минут — перезагрузка (показу это не вредит). Пока прошивка не
+// подтверждена, перезагрузка вернула бы прежнюю: решает boot_confirm.
 void watchLink(uint32_t now) {
   static uint32_t lostSince = 0, lastWifiKick = 0;
   // Счёт сбрасывает только связь с брокером: собственное переподключение Wi-Fi
@@ -609,7 +607,7 @@ void watchLink(uint32_t now) {
     return;
   }
   if (!lostSince) lostSince = now;
-  if (now - lostSince >= 5UL * 60 * 1000) {
+  if (!boot_confirm::pending() && now - lostSince >= 5UL * 60 * 1000) {
     HAL_LOG_WARN("LINK", "no broker for 5 min: restart");
     delay(200);
     ESP.restart();
@@ -714,5 +712,6 @@ void loop() {
     assets::loop(millis());
   }
   syncUnitMode();
+  boot_confirm::loop(millis(), s_link);
   watchLink(millis());
 }

@@ -16,6 +16,16 @@ namespace pk {
 
 class AnimPlayer {
 public:
+  // Кадр с палитрой: столько выделяет reserve().
+  static constexpr size_t kPaletteFrameBytes = (size_t)kWidth * kHeight;
+
+  // Выделить буфер кадра заранее, один раз. Дальше анимации с палитрой не
+  // просят память; кадру без палитры (вдвое больше) — отдельный буфер до close().
+  bool reserve() {
+    if (!base_) base_ = static_cast<uint8_t *>(malloc(kPaletteFrameBytes));
+    return base_ != nullptr;
+  }
+
   // Открывает файл. Возвращает false, если файла нет или он не в формате .pxa.
   bool open(const char *path) {
     close();
@@ -31,12 +41,9 @@ public:
     if (width_ < 1 || width_ > kWidth || height_ < 1 || height_ > kHeight || frames_ < 1) return fail();
     if (palette_ && (palSize < 1 || palSize > 256)) return fail();
     if (palette_ && file_.read(reinterpret_cast<uint8_t *>(pal_), palSize * 2) != (size_t)palSize * 2) return fail();
-    const size_t bytes = (size_t)width_ * height_ * (palette_ ? 1 : 2);
-    if (bufBytes_ < bytes) {
-      free(buf_);
-      buf_ = static_cast<uint8_t *>(malloc(bytes));
-      bufBytes_ = buf_ ? bytes : 0;
-    }
+    bufBytes_ = (size_t)width_ * height_ * (palette_ ? 1 : 2);
+    if (base_ && bufBytes_ <= kPaletteFrameBytes) buf_ = base_;
+    else buf_ = own_ = static_cast<uint8_t *>(malloc(bufBytes_));
     if (!buf_) return fail();
     firstFrame_ = file_.position();
     rewind();
@@ -47,12 +54,14 @@ public:
 
   void close() {
     if (file_) file_.close();
+    free(own_);
+    own_ = buf_ = nullptr;
     opened_ = false;
   }
 
   ~AnimPlayer() {
     close();
-    free(buf_);
+    free(base_);
   }
 
   bool isOpen() const { return opened_; }
@@ -176,7 +185,9 @@ private:
 
   File file_;
   uint16_t pal_[256] = {};
-  uint8_t *buf_ = nullptr;
+  uint8_t *base_ = nullptr; // от reserve(), живёт всё время
+  uint8_t *own_ = nullptr;  // только для открытого файла
+  uint8_t *buf_ = nullptr;  // рабочий: base_ или own_
   size_t bufBytes_ = 0;
   uint8_t rb_[128];
   int fill_ = 0, pos_ = 0;

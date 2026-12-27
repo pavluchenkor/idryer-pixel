@@ -17,6 +17,7 @@ namespace assets {
 
 constexpr int kMaxFiles = 16; // анимаций
 constexpr int kMaxIcons = 64;
+constexpr size_t kPathLen = 48;
 
 // Смонтировать раздел и подключить приём файлов. Вызывать после link.begin().
 void begin(iDryer::Link &link);
@@ -32,12 +33,12 @@ int count();
 // Анимации на панели — номера (имя без «.pxa») через запятую: «3,7,1z». Панель
 // шлёт список в запросе ленты; портал досылает недостающее и убирает лишнее.
 const char *list();
-// Путь к анимации по номеру файла; пустая строка — файла нет или он сейчас
-// принимается.
-const char *pathOf(const char *id);
+// Путь к анимации по номеру файла. false — файла нет или он сейчас принимается.
+// Можно вызывать из любого потока.
+bool pathOf(const char *id, char (&out)[kPathLen]);
 
 // То же для иконок (имя без «.ic»).
 const char *iconList();
-const char *iconPath(const char *id);
+bool iconPath(const char *id, char (&out)[kPathLen]);
 
 } // namespace assets

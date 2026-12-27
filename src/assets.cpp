@@ -15,6 +15,15 @@ constexpr char kPartPath[] = "/.part";
 constexpr uint32_t kReserveBytes = 64 * 1024;
 constexpr size_t kNameLen = 16;
 
+// Список файлов меняет основной цикл, читает поток отрисовки. Замок держится
+// только на копирование: папка читается до него.
+SemaphoreHandle_t s_mutex = nullptr;
+
+struct Lock {
+  Lock() { xSemaphoreTake(s_mutex, portMAX_DELAY); }
+  ~Lock() { xSemaphoreGive(s_mutex); }
+};
+
 // Папка файлов одного вида: анимации (/an, *.pxa) или иконки (/ic, *.ic).
 // Имена файлов — номера от портала; список номеров уходит порталу в запросе ленты.
 struct Store {
@@ -32,14 +41,25 @@ struct Store {
   }
 
   void rescan() {
-    count = 0;
-    list[0] = 0;
-    File d = LittleFS.open(dir);
-    if (!d) return;
-    for (File f = d.openNextFile(); f && count < max; f = d.openNextFile()) {
-      const char *name = f.name();
-      if (!f.isDirectory() && owns(name) && strlen(name) < kNameLen) strlcpy(names[count++], name, kNameLen);
+    static char found[kMaxIcons][kNameLen]; // только основной цикл
+    static_assert(kMaxIcons >= kMaxFiles, "found");
+    int n = 0;
+    if (File d = LittleFS.open(dir))
+      for (File f = d.openNextFile(); f && n < max; f = d.openNextFile()) {
+        const char *name = f.name();
+        if (!f.isDirectory() && owns(name) && strlen(name) < kNameLen) strlcpy(found[n++], name, kNameLen);
+      }
+    {
+      Lock lock;
+      memcpy(names, found, n * kNameLen);
+      count = n;
     }
+    buildList();
+  }
+
+  // Список читает только основной цикл (запрос ленты).
+  void buildList() {
+    list[0] = 0;
     // Список для портала: имена без расширения через запятую.
     size_t n = 0;
     for (int i = 0; i < count; ++i) {
@@ -62,9 +82,8 @@ Store s_icons{"/ic", ".ic", kMaxIcons, s_iconNames, s_iconList, sizeof(s_iconLis
 
 File s_part;
 Store *s_into = nullptr; // куда идёт принимаемый файл
-char s_target[48] = "";
-char s_path[48] = "";
-volatile bool s_receiving = false;
+char s_target[kPathLen] = "";
+bool s_receiving = false;
 bool s_mounted = false;
 
 // Имя файла от портала: только буквы, цифры, «-» и «_», расширение своего вида.
@@ -80,12 +99,15 @@ bool sinkBegin(const char *name, uint32_t size, void *ctx) {
   Store &store = *static_cast<Store *>(ctx);
   if (!s_mounted || !safeName(store, name)) return false;
   if (LittleFS.totalBytes() - LittleFS.usedBytes() < size + kReserveBytes) return false;
-  snprintf(s_target, sizeof(s_target), "%s/%s", store.dir, name);
+  char target[kPathLen];
+  snprintf(target, sizeof(target), "%s/%s", store.dir, name);
   // Файл с таким именем заменяется; если файлов уже предел — отказ.
-  if (!LittleFS.exists(s_target) && store.count >= store.max) return false;
+  if (!LittleFS.exists(target) && store.count >= store.max) return false;
   LittleFS.remove(kPartPath);
   s_part = LittleFS.open(kPartPath, "w");
   s_into = &store;
+  Lock lock;
+  strlcpy(s_target, target, sizeof(s_target));
   s_receiving = (bool)s_part;
   return s_receiving;
 }
@@ -104,6 +126,7 @@ void sinkEnd(bool ok, void *) {
   }
   if (!ok) LittleFS.remove(kPartPath);
   if (s_into) s_into->rescan();
+  Lock lock;
   s_receiving = false;
 }
 
@@ -122,21 +145,25 @@ void removeIn(Store &store, const char *name) {
   store.rescan();
 }
 
-const char *pathIn(const Store &store, const char *id) {
-  if (!id || !*id) return "";
+bool pathIn(const Store &store, const char *id, char (&out)[kPathLen]) {
+  out[0] = 0;
+  if (!id || !*id || !s_mutex) return false;
   const size_t len = strlen(id);
+  Lock lock;
   for (int i = 0; i < store.count; ++i) {
     if (strncmp(store.names[i], id, len) != 0 || strcmp(store.names[i] + len, store.ext) != 0) continue;
-    snprintf(s_path, sizeof(s_path), "%s/%s", store.dir, store.names[i]);
+    snprintf(out, sizeof(out), "%s/%s", store.dir, store.names[i]);
     // Файл как раз перезаписывается — пока не трогаем.
-    if (s_receiving && strcmp(s_target, s_path) == 0) return "";
-    return s_path;
+    if (!s_receiving || strcmp(s_target, out) != 0) return true;
+    out[0] = 0;
+    return false;
   }
-  return "";
+  return false;
 }
 } // namespace
 
 void begin(iDryer::Link &link) {
+  if (!s_mutex) s_mutex = xSemaphoreCreateMutex();
   // Раздел в таблице называется littlefs; без имени LittleFS ищет «spiffs».
   s_mounted = LittleFS.begin(true, "/littlefs", 4, "littlefs");
   if (s_mounted) {
@@ -186,10 +213,10 @@ int count() { return s_anims.count; }
 
 const char *list() { return s_anims.list; }
 
-const char *pathOf(const char *id) { return pathIn(s_anims, id); }
+bool pathOf(const char *id, char (&out)[kPathLen]) { return pathIn(s_anims, id, out); }
 
 const char *iconList() { return s_icons.list; }
 
-const char *iconPath(const char *id) { return pathIn(s_icons, id); }
+bool iconPath(const char *id, char (&out)[kPathLen]) { return pathIn(s_icons, id, out); }
 
 } // namespace assets
