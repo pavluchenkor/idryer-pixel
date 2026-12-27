@@ -1,4 +1,6 @@
-HD-WF1
+# Контроллеры Huidu
 
-https://en.huidu.cn/Product/index46.html
-https://en.huidu.cn/Download/index.html
+Паспорта контроллеров — на сайте производителя:
+
+- [Контроллеры HD-WF1, HD-WF2 и другие](https://en.huidu.cn/Product/index46.html)
+- [Загрузки](https://en.huidu.cn/Download/index.html)

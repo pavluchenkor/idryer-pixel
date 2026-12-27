@@ -50,3 +50,6 @@ tools/.stand_mode
 .playwright-mcp/
 docs-export-test/
 cfg_results*.txt
+
+# Копии заводских прошивок: чужие файлы, в репозиторий не кладутся
+dev-docs/backups/
