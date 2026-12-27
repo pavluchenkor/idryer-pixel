@@ -1,6 +1,13 @@
-title: iDryer Pixel
+title: iDryer PIXEL
 nav:
   - README.md
+  - Список компонентов: bom.md
+  - Модели для печати: cad.md
+  - Сборка корпуса: assembly.md
   - Подключение: wiring.md
+  - Прошивка и первый запуск: setup.md
+  - Лента и экраны: feed.md
+  - Источники данных: sources.md
+  - Управление и меню: settings.md
   - Устранение неполадок: troubleshooting.md
   - Ключ YouTube: youtube-api-key.md

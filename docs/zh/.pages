@@ -1,0 +1,13 @@
+title: iDryer PIXEL
+nav:
+  - README.md
+  - Parts list: bom.md
+  - Models for printing: cad.md
+  - Case assembly: assembly.md
+  - Wiring: wiring.md
+  - Firmware and first start: setup.md
+  - Feed and screens: feed.md
+  - Data sources: sources.md
+  - Controls and menu: settings.md
+  - Troubleshooting: troubleshooting.md
+  - YouTube key: youtube-api-key.md

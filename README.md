@@ -1,345 +1,191 @@
-# iDryer Pixel
+<div align="center">
 
-LED matrix information panel for the [iDryer](https://docs.idryer.org/en) ecosystem.
+# iDryer PIXEL
+
+**A big LED display for your 3D printer: print progress, time left and anything else you want to see from across the room. Build it yourself.**
+
+[![Documentation](https://img.shields.io/badge/docs-idryer.org-e7352c)](https://docs.idryer.org/en/projects/idryer/pixel/) [![Telegram](https://img.shields.io/badge/Telegram-iDryer-2ca5e0)](https://t.me/iDryer) [![Discord](https://img.shields.io/badge/Discord-join-5865f2)](https://discord.gg/jGce5eeHHz) [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
 **[Русская версия](README.ru.md)**
 
-![iDryer Pixel panel](docs/img/pixel-status-online.png)
+<img src="docs/img/pixel-hero-printer.jpg" width="820" alt="iDryer PIXEL and sample screens">
+
+</div>
 
 ## What it is
 
-iDryer Pixel shows the state of the devices bound to an iDryer account: filament dryers, storage units and chamber heaters. It also shows data from external services (YouTube, Discord, JSON by link, own value) and animations. The display is a 128×32 RGB LED matrix made of two HUB75 64×32 panels. The controller is an ESP32-S3.
+A 128×32 LED panel about half a metre wide. Connect one 3D printer or several at once: the progress bar, percentage, time left and temperatures are always in view, with no Klipper tab open and no phone in your hand. When a print finishes or a printer stops with an error, the panel plays a sound.
 
-What to show and in which order is configured on the portal [portal.idryer.org](https://portal.idryer.org/). The panel receives ready screens and renders them.
+Works with **Klipper (Moonraker)**, **FlashForge** and **PrusaLink**, up to 10 printers per panel.
 
-[Project documentation](https://docs.idryer.org/en)
+<div align="center">
 
-Wi-Fi setup, binding to the account, MQTT and local access are provided by [idryer-core](https://github.com/pavluchenkor/idryer-core), the same library the other iDryer devices use.
+<img src="docs/img/pixel-photo-shelf.jpg" width="820" alt="A finished PIXEL on a shelf: drying, humidity chart, printer">
 
-## Status
+</div>
 
-Early development.
+## Your printers at a glance
 
-| Part | State |
-| --- | --- |
-| Wi-Fi setup, binding, MQTT over TLS | Works |
-| Connection status screen | Works |
-| PixelKit drawing library | Works |
-| Device screens with live data | In progress |
-| Sound through MAX98357A | Works on ESP32-S3-DevKitC-1 |
-| Build for Huidu HD-WF2 | Compiles, not verified on hardware |
+Printer screens are built in and work right away: printing, done, idle, error. One printer can fill the whole screen, or several can share it.
 
-## Hardware
+<div align="center">
 
-| Component | Qty | Note |
-| --- | --- | --- |
-| Controller | 1 | Huidu HD-WF2 or ESP32-S3-DevKitC-1, 8 MB flash |
-| HUB75 panel 64×32, P4, 1/16 scan | 2 | Chained horizontally |
-| 5 V power supply | 1 | MEAN WELL LRS-35-5 or LRS-50-5; shared by the panels, the controller and the amplifier |
-| MAX98357A amplifier | 1 | I2S, 5 V supply |
-| Speaker | 1 | 4–8 Ω |
+<img src="docs/img/pixel-screen-printer-printing.png" width="400" alt="Printing"> <img src="docs/img/pixel-screen-printer-done.png" width="400" alt="Print finished">
 
-Both controllers run the same firmware. They differ in pin assignment and in how the panel is connected.
+<img src="docs/img/pixel-screen-printer-fault.png" width="400" alt="Printer error"> <img src="docs/img/pixel-screen-own-printers.png" width="400" alt="Four printers on one screen">
 
-## Wiring
+</div>
 
-**Power the panels, the controller and the amplifier from 5 V only. Never connect or disconnect the panels or the amplifier while power is applied.**
+## One panel, many jobs
 
-The amplifier is powered from the same 5 V supply; the grounds of the amplifier, the controller and the power supply are connected.
+- **Home workshop.** See how much is left without walking up to the printer.
+- **Small print studio.** Several printers on one screen: what is running and when each one is done.
+- **Front desk.** Order numbers that are ready and orders still printing, your logo, opening hours.
+- **Streamers and YouTubers.** Live viewers and subscribers on one side, your own picture or animation on the other. Discord members online too.
+- **Anything with a number.** Weather, exchange rates, website orders, server load. Take it from a link or send it from your own script.
+- **Just for looks.** Your own GIFs: a logo, pixel art, a greeting.
 
-### Power supply
+<div align="center">
 
-Requirements:
+<img src="docs/img/pixel-screen-own-orders.png" width="400" alt="Own screen: orders"> <img src="docs/img/pixel-screen-own-game.png" width="400" alt="Own screen: stream with your art">
 
-- output voltage: 5 V;
-- current with a margin for both panels: sellers quote up to 4 A per panel at full white;
-- the power supply ground is connected to a GND pin of the controller.
+<img src="docs/img/pixel-screen-own-sign.png" width="400" alt="Own screen: logo and opening hours"> <img src="docs/img/pixel-screen-own-markets.png" width="400" alt="Own screen: rates and weather">
 
-After connecting, set the supply rating in the menu: **DISPLAY → PSU POWER**. The panel limits brightness so as not to exceed it.
+</div>
 
-### ESP32-S3-DevKitC-1
+## Your own screens
 
-#### Panels
+No programming needed. On the portal or in the app, split the panel into cells, put a printer, a number, text or a picture in each one, and save.
 
-The panel is connected directly to the board with jumper wires. All signals are on header J1.
+<div align="center">
 
-| HUB75 signal | HUB75 pin | GPIO |
-| --- | --- | --- |
-| R1 | 1 | 4 |
-| G1 | 2 | 5 |
-| B1 | 3 | 6 |
-| GND | 4 | GND |
-| R2 | 5 | 7 |
-| G2 | 6 | 15 |
-| B2 | 7 | 16 |
-| E | 8 | not connected |
-| A | 9 | 17 |
-| B | 10 | 18 |
-| C | 11 | 8 |
-| D | 12 | 9 |
-| CLK | 13 | 12 |
-| LAT | 14 | 10 |
-| OE | 15 | 11 |
-| GND | 16 | GND |
+<img src="docs/img/pixel-ui-editor.png" width="560" alt="Screen editor on the portal">
 
-HUB75 pin numbering runs in a zigzag: pin 1 and pin 2 are in the same column, pin 3 is next to pin 1. The two GND pins are in the same row.
+</div>
 
-1. Connect the wires to the **input** connector of the first panel.
-2. Connect the output of the first panel to the input of the second panel with the ribbon cable.
-3. Power both panels from a separate 5 V supply. Do not power the panels from the USB port of the board.
-4. Connect the ground of the power supply to a GND pin of the board.
-5. Connect the board to the computer through the port marked **UART**.
+You can share screens, icons and animations: the public gallery holds other users' work.
 
-Keep the signal wires short and tidy, no longer than 20 cm. The panel clock is 20 MHz. If you cannot make proper wiring and the image breaks up or shows artifacts at 20 MHz, set 16 MHz: change the value of the `-DPIXEL_PANEL_CLOCK` flag to `HZ_16M` in `platformio.ini`. At 16 MHz the matrix library coarsens one least-significant color bit.
+→ [Feed and screens](https://docs.idryer.org/en/projects/idryer/pixel/feed/) · [Data sources](https://docs.idryer.org/en/projects/idryer/pixel/sources/)
 
-#### Sound amplifier
+## Part of a bigger project
 
-**Keep the wires between the controller and the amplifier as short as possible.** Long wires pick up interference, which distorts the sound.
+PIXEL is part of iDryer, an open project for people who 3D print. If you build other iDryer devices, such as a filament dryer, spool storage or a chamber heater, the panel picks them up too: temperature, humidity, time left, charts. Their screens are built in as well. You don't need any of them to use PIXEL.
 
-| MAX98357A | ESP32-S3-DevKitC-1 |
-| --- | --- |
-| BCLK | GPIO 13 |
-| LRC | GPIO 14 |
-| DIN | GPIO 21 |
-| GND | GND |
-| Vin | +5 V of the power supply |
-| GAIN, SD | not connected |
+<div align="center">
 
-Connect a 4–8 Ω speaker to the **+** and **−** pads of the module.
+<img src="docs/img/pixel-screen-dryer-main.png" width="400" alt="Filament dryer"> <img src="docs/img/pixel-screen-dryer-temp-chart.png" width="400" alt="Temperature chart">
 
-![MAX98357A wiring to ESP32-S3-DevKitC-1](dev-docs/sound/max98357a-devkitc-wiring.png)
+</div>
 
-### Huidu HD-WF2
+## Specifications
 
-**The specified supply range of the controller is 4.2–5.5 V.**
+| Parameter | Value |
+|---|---|
+| Display | 128×32 pixels: two HUB75 P4 panels, 64×32 each |
+| Image size | 512×128 mm |
+| Controller | Huidu HD-WF2 or ESP32-S3-DevKitC-1 |
+| Power | 5 V, 7 A or more |
+| Sound | MAX98357A and a 3 W speaker |
+| Connection | Wi-Fi 2.4 GHz |
+| Setup | iDryer app, portal [portal.idryer.org](https://portal.idryer.org/) |
+| Feed | up to 24 items, up to 8 saved sets |
+| Printers | up to 10 per panel |
 
-This variant has not been verified on hardware.
+## What you need (BOM)
 
-#### Panels
+You need one controller: option 1 or option 2.
 
-1. Connect connector **75EX1** of the controller to the input of the first panel with the ribbon cable.
-2. Connect the output of the first panel to the input of the second panel.
-3. Connect 5 V to the power terminal of the controller and to both panels.
-4. Connect the controller to the computer through its USB port.
+| Component | Qty | Requirements | Amazon | AliExpress |
+|---|---|---|---|---|
+| **Display and controller** | | | | |
+| P4 LED panel | 2 | HUB75, 64×32, 4 mm pitch, SMD, indoor, 1/16 scan, 256×128 mm | [P4 256×128](https://www.amazon.com/dp/B0HDTTDBN3) | [listing](https://aliexpress.com/item/1005003258367975.html) |
+| Controller, option 1 | 1 | Huidu HD-WF2 | [HD-WF2](https://www.amazon.com/dp/B0HG6SC9K6) | [search](https://www.aliexpress.com/wholesale?SearchText=Huidu+HD-WF2) |
+| Controller, option 2 | 1 | ESP32-S3-DevKitC-1, N8R8 (8 MB flash, 8 MB PSRAM) | [ESP32-S3-DevKitC-1 N8R8](https://www.amazon.de/dp/B0D93D26HW) | [search](https://www.aliexpress.com/wholesale?SearchText=ESP32-S3-DevKitC-1+N8R8) |
+| **Power** | | | | |
+| Power supply | 1 | **5 V only**; MEAN WELL LRS-35-5 (5 V, 7 A, 35 W) or LRS-50-5 (5 V, 10 A, 50 W); same mounting holes | [LRS-35-5](https://www.amazon.com/dp/B019GUOV40), [LRS-50-5](https://www.amazon.com/dp/B019GYOCMM) | [listing](https://aliexpress.com/item/1005012819197040.html) |
+| IEC C8 power inlet | 1 | panel-mount C8 socket (2 pins) | [C8, pack of 6](https://www.amazon.com/dp/B09X74LHSV) | [search](https://www.aliexpress.com/wholesale?SearchText=IEC320+C8+socket+panel+mount) |
+| Mains cord | 1 | 2-pin, C7 connector for the C8 inlet | [C7 cord](https://www.amazon.com/dp/B09YWNYDYG) | [search](https://www.aliexpress.com/wholesale?SearchText=C7+power+cord+2+prong) |
+| Switch | 1 | KCD11 rocker, 2 pins, 2 positions, 10×15 mm cut-out | [KCD11, pack of 10](https://www.amazon.com/dp/B0GXWSD5Y5) | [search](https://www.aliexpress.com/wholesale?SearchText=KCD11+rocker+switch+2+pin+10x15) |
+| **Sound** | | | | |
+| Amplifier | 1 | MAX98357A, I2S, class D | [MAX98357A](https://www.amazon.com/dp/B0HBBN1B29) | [listing](https://de.aliexpress.com/item/1005012452360614.html) |
+| Speaker | 1 | 3 W, 4 Ω | [3 W 4 Ω](https://www.amazon.com/dp/B0D6XN8191) | [listing](https://aliexpress.com/item/1005010527052212.html) |
+| Capacitor | 1 | ceramic, 470 pF, marked `471`; for HD-WF2 if the sound drops out — see [Wiring](https://docs.idryer.org/en/projects/idryer/pixel/wiring/#sound-drops) | [search](https://www.amazon.com/s?k=ceramic+capacitor+470pF+471) | [search](https://www.aliexpress.com/wholesale?SearchText=ceramic+capacitor+470pF+471) |
+| **Cables** | | | | |
+| USB-A to USB-A cable | 1 | USB-A plugs on both ends (male–male), with data lines; for flashing HD-WF2 | [search](https://www.amazon.com/s?k=USB+A+male+to+male+data+cable) | [search](https://www.aliexpress.com/wholesale?SearchText=USB+A+male+to+male+data+cable) |
+| Dupont wires | set | female–female, up to 20 cm; for the amplifier and, with ESP32-S3-DevKitC-1, for the panel | [search](https://www.amazon.com/s?k=dupont+jumper+wires+female+to+female+20cm) | [search](https://www.aliexpress.com/wholesale?SearchText=dupont+jumper+wires+female+to+female+20cm) |
 
-The panel runs on 75EX1 only: the two HUB75 connectors cannot work at the same time, so connector 75EX2 is free.
+You also need wires with crimp terminals and heat-shrink, M3 screws, M3 heat-set threaded inserts, a 542×158 mm acrylic sheet with window tint film for the front, and filament for the case. Ribbon and power cables usually come with the panels.
 
-#### Sound amplifier
+→ [Full list you can copy](https://docs.idryer.org/en/projects/idryer/pixel/bom/) · [Models to print](https://docs.idryer.org/en/projects/idryer/pixel/cad/)
 
-**Keep the wires between the controller and the amplifier as short as possible.** Long wires pick up interference, which distorts the sound.
+## Difficulty
 
-The amplifier is connected to the free **75EX2** connector with female–female Dupont jumpers. Pin 1 of the connector is the square pad next to the ▶ mark. Pins 1–3 are used.
+| | |
+|---|---|
+| Soldering | required |
+| 3D printing | the whole case, PLA is fine |
+| **Mains voltage** | **yes, 110/230 V** |
+| Skills | following a build guide, working with mains wiring |
 
-| MAX98357A | 75EX2 pin | HUB75 signal | GPIO |
-| --- | --- | --- | --- |
-| BCLK | 1 | R1 | 4 |
-| LRC | 2 | G1 | 8 |
-| DIN | 3 | B1 | 12 |
-| GND | GND power terminal of the controller | — | — |
-| Vin | 5V power terminal of the controller | — | — |
-| GAIN, SD | not connected | — | — |
+> **The panels run on 5 V only.** A 12 V or 24 V supply will destroy them. Unplug the mains cord before any work on the wiring.
 
-Connector 75EX2 has no 5 V pin. The Vin and GND wires of the amplifier go into the 5V and GND terminals together with the power supply wires.
+## Quick start
 
-The 75EX2 lines go from the ESP32-S3 through a buffer on the board. Whether this buffer is always enabled has not been verified on hardware.
+1. **Order the parts** from the [list](https://docs.idryer.org/en/projects/idryer/pixel/bom/).
+2. **Print the case** — [models](https://docs.idryer.org/en/projects/idryer/pixel/cad/).
+3. **Flash the controller** at [install.idryer.org](https://install.idryer.org/).
+4. **Put it together** — [step-by-step assembly with photos](https://docs.idryer.org/en/projects/idryer/pixel/assembly/), [wiring](https://docs.idryer.org/en/projects/idryer/pixel/wiring/).
+5. **Switch it on and scan the QR code** on the panel. The app connects it to Wi-Fi and to your account.
 
-![MAX98357A wiring to Huidu HD-WF2](dev-docs/sound/max98357a-hd-wf2-wiring.png)
+<div align="center">
 
-#### Button S1
+<img src="docs/img/pixel-build-inside.jpg" width="640" alt="Inside PIXEL">
 
-Button S1 on the board is connected to GPIO 17. The firmware does not use it yet.
+</div>
 
-## Build and flash
+## Building from source
 
-[PlatformIO](https://platformio.org/) is required.
+You need [PlatformIO](https://platformio.org/) and Git. Run both `git clone` commands in the same folder:
 
 ```sh
-pio run -e esp32s3-devkitc-prod -t upload
-pio run -e hd-wf2-prod -t upload
+git clone https://github.com/pavluchenkor/idryer-pixel
+git clone https://github.com/pavluchenkor/idryer-core docs/idryer-core
+cd idryer-pixel
+pio run -e hd-wf2-prod -t upload --upload-port <port>
+pio run -e hd-wf2-prod -t uploadfs --upload-port <port>
 ```
 
-The first build of each environment takes several minutes: the ESP-IDF libraries are rebuilt with the settings from `platformio.ini`.
+For ESP32-S3-DevKitC-1, replace `hd-wf2-prod` with `esp32s3-devkitc-prod`.
 
-`-t upload` writes only the firmware; the LittleFS file partition is not changed.
-
-### File system
-
-The panel sounds are the `data/snd/*.wav` files. The LittleFS image is built from the `data/` folder and written with a separate command:
-
-```sh
-pio run -e esp32s3-devkitc-prod -t uploadfs
-pio run -e hd-wf2-prod -t uploadfs
-```
-
-**`uploadfs` replaces the whole LittleFS partition.** Animations and icons on the panel are erased; the portal sends them again.
-
-Set the port with `--upload-port`, for example `--upload-port /dev/cu.usbserial-210`.
-
-## First start
-
-While the panel is not connected, the screen shows what it is waiting for. Only 2.4 GHz Wi-Fi networks are supported.
-
-| Screen | Action |
-| --- | --- |
-| `WI-FI SETUP` | Scan the QR code and send the network credentials from the iDryer app |
-| `CONNECTING · WI-FI` | Wait; the panel is connecting to the saved network |
-| `NOT LINKED` | Add the device in the iDryer app |
-| `CONNECTING · PORTAL.IDRYER.ORG` | Wait; the panel is connecting to the portal |
-| `ONLINE` | The panel is connected and waiting for the feed |
-
-![WI-FI SETUP screen with a QR code](docs/img/pixel-status-wifi-setup.png)
-
-![NOT LINKED screen](docs/img/pixel-status-not-linked.png)
-
-![ONLINE screen](docs/img/pixel-status-online.png)
-
-After binding, the panel appears in the account on the portal and shows all devices of the account that are online, one after another.
-
-## Feed
-
-The feed is the list of what the panel shows in a loop. It is configured on the panel page on the portal.
-
-- A feed item is a device, an own screen, a data source or an animation.
-- Drag cards to change the order; the checkbox temporarily excludes an item, the bin removes it.
-- **Sets** are saved feeds, for example "Work" and "Stream". The panel shows the set marked with ●.
-- The **+** card at the end of the feed adds items: own screens and sources (**My screens**), account devices (**My devices**), screens of other users (**Gallery**).
-
-![Feed on the panel page](docs/img/pixel-ui-01-feed.png)
-
-![Add items dialog](docs/img/pixel-ui-04-add-mine.png)
-
-## Screens
-
-A device has a set of screens shown one after another. Until the set is changed, the panel shows built-in screens chosen by the device data (temperature, humidity, weight). Device screens are shared by all panels and sets.
-
-Click a card in the feed to open the editor:
-
-- screen list: order, show checkbox, **+** adds a screen, **Reset to default screens** restores the built-in ones;
-- screen settings: name, number of grid rows, background, effect;
-- cells on a 4-column × 2–4-row grid: element (value, text, indicator, animation), what to show, icon, font, caption, alignment, background and colour.
-
-Changes reach the panel right after saving.
-
-![Screen editor](docs/img/pixel-ui-08-editor.png)
-
-![Cell settings](docs/img/pixel-ui-10-cell.png)
-
-An **own screen** is not tied to one device: it combines data of several devices, sources and an animation. The **From** field of a cell sets where the value comes from. An own screen is shared: an edit is visible in every set that contains it.
-
-![From field of an own screen cell](docs/img/pixel-ui-11-from.png)
-
-## Gallery
-
-The [Pixel gallery](https://portal.idryer.org/pixel/gallery) contains screens, animations and icons published by users. The fork button creates your copy, **Upload GIF** uploads your own animation.
-
-![Pixel gallery](docs/img/pixel-ui-13-gallery.png)
-
-## Data sources
-
-A source is an external value for the feed. It is configured on the [Data sources](https://portal.idryer.org/pixel/sources) page.
-
-| Type | Shows | Update |
-| --- | --- | --- |
-| YouTube | channel subscribers or stream viewers | once an hour; more often with your own key, see [YouTube key](docs/ru/youtube-api-key.md) (in Russian) |
-| Discord | members online or in total | once a minute / every 15 minutes |
-| JSON by link | a field of an https response | once a minute |
-| Own value | a value sent by your script or service | as sent, at most once every 5 s |
-
-**JSON by link.** Once a minute the portal sends `GET` to an `https` address and takes one field of the response by path: keys separated by dots, array elements by number. For the response `{"printer": {"temp": 23.47, "jobs": [{"name": "Benchy"}]}}` the path `printer.temp` gives `23.5`, the path `printer.jobs.0.name` gives `Benchy`. The value is a number, a string or `true`/`false`; the response is up to 64 KB.
-
-**Own value.** The value is sent with a request:
-
-```sh
-curl -X POST https://portal.idryer.org/api/pixel/sources/<id>/push \
-  -H "X-Source-Token: <token>" \
-  -H "Content-Type: application/json" \
-  -d '{"value": 42}'
-```
-
-The source card shows the ready command with the address and the token. At most once every 5 s.
-
-The value on the panel is printable ASCII, up to 24 characters. Source names are shown in Latin letters: the panel fonts have no Cyrillic.
-
-![Data sources](docs/img/pixel-ui-14-sources.png)
-
-## Card controls
-
-On the panel card on the dashboard and on the device page:
-
-- **Turn on / Turn off** — panel indication;
-- **Brightness** — brightness slider, the value is applied at once;
-- **Volume** — volume slider, the value is applied at once;
-- the identify button in the card header makes the panel play a sound.
-
-![Panel card: brightness and volume](docs/img/pixel-06-card.png)
-
-## Device menu
-
-The **Device menu** block on the panel page.
-
-| Item | Values | Default | What it does |
-| --- | --- | --- | --- |
-| DISPLAY → DISPLAY ON | on / off | on | whether to show the image |
-| DISPLAY → BRIGHTNESS | 0–100 %, step 1 | 40 % | panel brightness |
-| DISPLAY → PSU POWER | 5–100 W, step 5 | 20 W | power supply rating; the panel limits brightness so as not to exceed it |
-| DISPLAY → SCREEN TIME | 15–120 s, step 5 | 15 s | how long one screen is shown |
-| SOUND → VOLUME | 0–100 %, step 1 | 50 % | volume; 0 turns sound off |
-| SOUND → VOLUME LIMIT | 10–100 %, step 5 | 80 % | volume limit: VOLUME works within it |
-
-**Set PSU POWER to the real rating of the power supply.** If it is set higher, the controller voltage drops on bright screens: lost connection, restarts.
-
-**VOLUME LIMIT** is for a speaker that distorts at full volume: with a limit of 80 %, volume 100 % is 80 % of full scale.
-
-![Device menu](docs/img/pixel-ui-20-menu.png)
-
-## Sound
-
-| Event | Sound |
-| --- | --- |
-| New device error (ERROR/CRIT events or FAULT mode) | `error` |
-| Device mode changed: drying started or finished, etc. | `info` |
-| Panel start, identify button | tone motif with coloured rings |
-
-Sounds are `/snd/<name>.wav` files in the LittleFS partition: mono, 16-bit, PCM. Without a file the tone motif plays. A repeated error on the next feed loops does not sound again.
-
-## Troubleshooting
-
-**The panel loses connection, restarts, or the connection drops on bright screens** — almost always USB power or a weak power supply.
-
-1. Disconnect power.
-2. Connect the panels to a 5 V power supply and connect its ground to GND of the controller.
-3. Check that **PSU POWER** is set to the real rating of the supply.
-4. Check the cross-section of the power wires and that the Wi-Fi network is 2.4 GHz.
-
-More: [Troubleshooting](docs/ru/troubleshooting.md) (in Russian).
+→ [Firmware and first start](https://docs.idryer.org/en/projects/idryer/pixel/setup/)
 
 ## What is in the repository
 
 | Path | Contents |
-| --- | --- |
+|---|---|
+| `CAD/` | Case models: STL and STEP |
+| `docs/` | Documentation |
 | `src/` | Firmware |
-| `lib/pixelkit/` | PixelKit: canvas, plates, text, charts, GIF, transitions |
-| `lib/pixel-board/` | Pin assignment, matrix start-up, brightness, gamma |
-| `lib/pixel-fonts/` | Pixel fonts in GFX format |
-| `lib/idryer-core` | Link to the iDryer core library |
-| `idryer_pixel_8mb.csv` | Partition table: two 3 MB firmware slots and a file partition |
+| `lib/pixelkit/` | PixelKit: graphics, text, charts, GIF, transitions |
+| `lib/pixel-board/` | Pins, matrix start-up, brightness |
+| `lib/pixel-fonts/` | Pixel fonts |
+
+## Status
+
+Early development. The panel works, but screens, buttons and names may change.
 
 ## License
 
-Code: [GNU General Public License v3.0 or later](LICENSE), see [NOTICE](NOTICE).
+Code: [GNU GPL v3.0 or later](LICENSE), [NOTICE](NOTICE). Fonts: SIL Open Font License 1.1, [details](lib/pixel-fonts/README.md).
 
-Fonts: SIL Open Font License 1.1, see [`lib/pixel-fonts`](lib/pixel-fonts/README.md).
-
-The iDryer name is not covered by the license — see [TRADEMARKS.md](https://github.com/pavluchenkor/idryer-core/blob/main/TRADEMARKS.md).
+The iDryer name is not covered by the license — [TRADEMARKS.md](https://github.com/pavluchenkor/idryer-core/blob/main/TRADEMARKS.md).
 
 ## Acknowledgements
 
-The project is inspired by the [BUSY Bar](https://github.com/busy-app/busybar-firmware) firmware by Flipper. iDryer Pixel uses its pixel fonts. Thanks to the team for the open firmware.
+The project is inspired by the [BUSY Bar](https://github.com/busy-app/busybar-firmware) firmware by Flipper, and PIXEL uses its pixel fonts. Thanks to the team for the open code. The fonts are based on [Ark PIXEL Font](https://ark-pixel-font.takwolf.com/) by TakWolf.
 
-The fonts are based on [Ark Pixel Font](https://ark-pixel-font.takwolf.com/) by TakWolf.
+## Help and contributing
 
-## Help
+[Forum](https://forum.idryer.org) · [Telegram](https://t.me/iDryer) · [Discord](https://discord.gg/jGce5eeHHz) · [YouTube](https://www.youtube.com/@iDryerProject)
 
-- [Documentation](https://docs.idryer.org/en)
-- [Telegram](https://t.me/iDryer)
-- [Discord](https://discord.gg/jGce5eeHHz)
+Built your own PIXEL, improved the case or found a mistake? Open an issue or send a pull request.
