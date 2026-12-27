@@ -11,6 +11,8 @@ Flash the controller before you assemble the panel. You don't need the panels or
 
 ### In the browser
 
+PIXEL will appear in the installer together with the first firmware release.
+
 1. Connect the controller to the computer with a USB cable that has data lines: HD-WF2 through its USB-A connector, DevKitC-1 through its **UART** port.
 2. Open [install.idryer.org](https://install.idryer.org/) in Chrome or Edge and choose **iDryer Pixel**.
 3. Choose your controller.

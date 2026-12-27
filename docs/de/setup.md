@@ -11,6 +11,8 @@ Flashen Sie den Controller vor dem Zusammenbau. Panels und Netzteil brauchen Sie
 
 ### Im Browser
 
+PIXEL erscheint im Installer zusammen mit der ersten Firmware-Veröffentlichung.
+
 1. Verbinden Sie den Controller über ein USB-Kabel mit Datenleitungen mit dem Computer: den HD-WF2 am USB-A-Anschluss, den DevKitC-1 am Anschluss **UART**.
 2. Öffnen Sie [install.idryer.org](https://install.idryer.org/) in Chrome oder Edge und wählen Sie **iDryer Pixel**.
 3. Wählen Sie Ihren Controller.
