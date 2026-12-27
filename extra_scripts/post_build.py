@@ -123,4 +123,19 @@ def publish(source, target, env):
     print(f"{GREEN}[FLASHER] {slot}: {dest}{RESET}")
 
 
+def check_size(source, target, env):
+    """Останавливает сборку, если firmware.bin больше раздела приложения.
+
+    PlatformIO сравнивает с разделом размер секций elf, а он меньше готового
+    образа. Поэтому слишком большая прошивка собиралась без ошибки.
+    """
+    size = os.path.getsize(env.subst("$BUILD_DIR/firmware.bin"))
+    limit = int(env.BoardConfig().get("upload.maximum_size"))
+    if size > limit:
+        print(f"ОШИБКА: firmware.bin {size} байт, раздел {limit} байт, лишних {size - limit}")
+        return 1
+
+
+# Проверка идёт первой: не поместившуюся прошивку не копируем и не публикуем.
+env.AddPostAction("$BUILD_DIR/firmware.bin", check_size)
 env.AddPostAction("$BUILD_DIR/firmware.bin", publish)

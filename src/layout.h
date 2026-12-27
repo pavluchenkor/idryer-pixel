@@ -80,10 +80,11 @@
 // снизу); текст, иконки и заливка занимают ячейку целиком.
 
 #include <Arduino.h>
+#include <_generated/iDryer_api.h>
 
 namespace layout {
 
-constexpr int kMaxScreens = 5; // на один элемент ленты
+constexpr int kMaxScreens = iDryer::SCREENS_MAX_PIXEL; // на один элемент ленты; из контракта (device_profiles.pixel.screens_max)
 constexpr int kMaxCells = 12;
 
 enum class Kind : uint8_t { Name, Mode, Temp, Value, Progress, Chart, Icon, Wifi, Anim, Text, Plate };
