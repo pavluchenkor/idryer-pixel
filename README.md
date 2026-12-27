@@ -4,7 +4,7 @@
 
 **A big LED display for your 3D printer: print progress, time left and anything else you want to see from across the room. Build it yourself.**
 
-[![Documentation](https://img.shields.io/badge/docs-idryer.org-e7352c)](https://docs.idryer.org/en/projects/idryer/pixel/) [![Telegram](https://img.shields.io/badge/Telegram-iDryer-2ca5e0)](https://t.me/iDryer) [![Discord](https://img.shields.io/badge/Discord-join-5865f2)](https://discord.gg/jGce5eeHHz) [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
+[![Documentation](https://img.shields.io/badge/docs-idryer.org-e7352c)](https://docs.idryer.org/en/projects/pixel/) [![Telegram](https://img.shields.io/badge/Telegram-iDryer-2ca5e0)](https://t.me/iDryer) [![Discord](https://img.shields.io/badge/Discord-join-5865f2)](https://discord.gg/jGce5eeHHz) [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
 **[Русская версия](README.ru.md)**
 
@@ -65,7 +65,7 @@ No programming needed. On the portal or in the app, split the panel into cells, 
 
 You can share screens, icons and animations: the public gallery holds other users' work.
 
-→ [Feed and screens](https://docs.idryer.org/en/projects/idryer/pixel/feed/) · [Data sources](https://docs.idryer.org/en/projects/idryer/pixel/sources/)
+→ [Feed and screens](https://docs.idryer.org/en/projects/pixel/feed/) · [Data sources](https://docs.idryer.org/en/projects/pixel/sources/)
 
 ## Part of a bigger project
 
@@ -109,14 +109,14 @@ You need one controller: option 1 or option 2.
 | **Sound** | | | | |
 | Amplifier | 1 | MAX98357A, I2S, class D | [MAX98357A](https://www.amazon.com/dp/B0HBBN1B29) | [listing](https://de.aliexpress.com/item/1005012452360614.html) |
 | Speaker | 1 | 3 W, 4 Ω | [3 W 4 Ω](https://www.amazon.com/dp/B0D6XN8191) | [listing](https://aliexpress.com/item/1005010527052212.html) |
-| Capacitor | 1 | ceramic, 470 pF, marked `471`; for HD-WF2 if the sound drops out — see [Wiring](https://docs.idryer.org/en/projects/idryer/pixel/wiring/#sound-drops) | [search](https://www.amazon.com/s?k=ceramic+capacitor+470pF+471) | [search](https://www.aliexpress.com/wholesale?SearchText=ceramic+capacitor+470pF+471) |
+| Capacitor | 1 | ceramic, 470 pF, marked `471`; for HD-WF2 if the sound drops out — see [Wiring](https://docs.idryer.org/en/projects/pixel/wiring/#sound-drops) | [search](https://www.amazon.com/s?k=ceramic+capacitor+470pF+471) | [search](https://www.aliexpress.com/wholesale?SearchText=ceramic+capacitor+470pF+471) |
 | **Cables** | | | | |
 | USB-A to USB-A cable | 1 | USB-A plugs on both ends (male–male), with data lines; for flashing HD-WF2 | [search](https://www.amazon.com/s?k=USB+A+male+to+male+data+cable) | [search](https://www.aliexpress.com/wholesale?SearchText=USB+A+male+to+male+data+cable) |
 | Dupont wires | set | female–female, up to 20 cm; for the amplifier and, with ESP32-S3-DevKitC-1, for the panel | [search](https://www.amazon.com/s?k=dupont+jumper+wires+female+to+female+20cm) | [search](https://www.aliexpress.com/wholesale?SearchText=dupont+jumper+wires+female+to+female+20cm) |
 
 You also need wires with crimp terminals and heat-shrink, M3 screws, M3 heat-set threaded inserts, a 542×158 mm acrylic sheet with window tint film for the front, and filament for the case. Ribbon and power cables usually come with the panels.
 
-→ [Full list you can copy](https://docs.idryer.org/en/projects/idryer/pixel/bom/) · [Models to print](https://docs.idryer.org/en/projects/idryer/pixel/cad/)
+→ [Full list you can copy](https://docs.idryer.org/en/projects/pixel/bom/) · [Models to print](https://docs.idryer.org/en/projects/pixel/cad/)
 
 ## Difficulty
 
@@ -131,10 +131,10 @@ You also need wires with crimp terminals and heat-shrink, M3 screws, M3 heat-set
 
 ## Quick start
 
-1. **Order the parts** from the [list](https://docs.idryer.org/en/projects/idryer/pixel/bom/).
-2. **Print the case** — [models](https://docs.idryer.org/en/projects/idryer/pixel/cad/).
+1. **Order the parts** from the [list](https://docs.idryer.org/en/projects/pixel/bom/).
+2. **Print the case** — [models](https://docs.idryer.org/en/projects/pixel/cad/).
 3. **Flash the controller** at [install.idryer.org](https://install.idryer.org/). PIXEL will appear in the installer together with the first firmware release.
-4. **Put it together** — [step-by-step assembly with photos](https://docs.idryer.org/en/projects/idryer/pixel/assembly/), [wiring](https://docs.idryer.org/en/projects/idryer/pixel/wiring/).
+4. **Put it together** — [step-by-step assembly with photos](https://docs.idryer.org/en/projects/pixel/assembly/), [wiring](https://docs.idryer.org/en/projects/pixel/wiring/).
 5. **Switch it on and scan the QR code** on the panel. The app connects it to Wi-Fi and to your account.
 
 <div align="center">
@@ -159,7 +159,7 @@ pio run -e hd-wf2-prod -t uploadfs --upload-port <port>
 
 For ESP32-S3-DevKitC-1, replace `hd-wf2-prod` with `esp32s3-devkitc-prod`.
 
-→ [Firmware and first start](https://docs.idryer.org/en/projects/idryer/pixel/setup/)
+→ [Firmware and first start](https://docs.idryer.org/en/projects/pixel/setup/)
 
 ## What is in the repository
 

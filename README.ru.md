@@ -4,7 +4,7 @@
 
 **Большое светодиодное табло для 3D-принтера: ход печати, оставшееся время и всё, что хочется видеть издалека. Собирается своими руками.**
 
-[![Документация](https://img.shields.io/badge/docs-idryer.org-e7352c)](https://docs.idryer.org/projects/idryer/pixel/) [![Telegram](https://img.shields.io/badge/Telegram-iDryer-2ca5e0)](https://t.me/iDryer) [![Discord](https://img.shields.io/badge/Discord-join-5865f2)](https://discord.gg/jGce5eeHHz) [![Лицензия](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
+[![Документация](https://img.shields.io/badge/docs-idryer.org-e7352c)](https://docs.idryer.org/projects/pixel/) [![Telegram](https://img.shields.io/badge/Telegram-iDryer-2ca5e0)](https://t.me/iDryer) [![Discord](https://img.shields.io/badge/Discord-join-5865f2)](https://discord.gg/jGce5eeHHz) [![Лицензия](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
 **[English version](README.md)**
 
@@ -65,7 +65,7 @@
 
 Экранами, иконками и анимациями можно делиться: в общей галерее лежат работы других пользователей.
 
-→ [Лента и экраны](https://docs.idryer.org/projects/idryer/pixel/feed/) · [Источники данных](https://docs.idryer.org/projects/idryer/pixel/sources/)
+→ [Лента и экраны](https://docs.idryer.org/projects/pixel/feed/) · [Источники данных](https://docs.idryer.org/projects/pixel/sources/)
 
 ## Часть большого проекта
 
@@ -109,14 +109,14 @@ PIXEL — часть iDryer, открытого проекта для тех, к
 | **Звук** | | | | |
 | Усилитель | 1 | MAX98357A, I2S, класс D | [MAX98357A](https://www.amazon.com/dp/B0HBBN1B29) | [лот](https://de.aliexpress.com/item/1005012452360614.html) |
 | Динамик | 1 | 3 Вт, 4 Ом | [3 Вт 4 Ом](https://www.amazon.com/dp/B0D6XN8191) | [лот](https://aliexpress.com/item/1005010527052212.html) |
-| Конденсатор | 1 | керамический, 470 пФ, маркировка `471`; для HD-WF2, если звук срывается — см. [Подключение](https://docs.idryer.org/projects/idryer/pixel/wiring/#sound-drops) | [поиск](https://www.amazon.com/s?k=ceramic+capacitor+470pF+471) | [поиск](https://www.aliexpress.com/wholesale?SearchText=ceramic+capacitor+470pF+471) |
+| Конденсатор | 1 | керамический, 470 пФ, маркировка `471`; для HD-WF2, если звук срывается — см. [Подключение](https://docs.idryer.org/projects/pixel/wiring/#sound-drops) | [поиск](https://www.amazon.com/s?k=ceramic+capacitor+470pF+471) | [поиск](https://www.aliexpress.com/wholesale?SearchText=ceramic+capacitor+470pF+471) |
 | **Провода** | | | | |
 | Кабель USB-A — USB-A | 1 | штекер USB-A на обоих концах (папа — папа), с линиями данных; для загрузки прошивки в HD-WF2 | [поиск](https://www.amazon.com/s?k=USB+A+male+to+male+data+cable) | [поиск](https://www.aliexpress.com/wholesale?SearchText=USB+A+male+to+male+data+cable) |
 | Провода Dupont | набор | «мама–мама», до 20 см; для усилителя, у ESP32-S3-DevKitC-1 — и для панели | [поиск](https://www.amazon.com/s?k=dupont+jumper+wires+female+to+female+20cm) | [поиск](https://www.aliexpress.com/wholesale?SearchText=dupont+jumper+wires+female+to+female+20cm) |
 
 Ещё нужны провода с наконечниками и термоусадкой, винты M3, вплавляемые резьбовые втулки M3 (heat-set inserts), акрил 542×158 мм с тонировочной плёнкой для лицевой части и пластик для корпуса. Шлейфы и кабели питания обычно идут с панелями.
 
-→ [Полный список, который можно скопировать](https://docs.idryer.org/projects/idryer/pixel/bom/) · [Модели для печати](https://docs.idryer.org/projects/idryer/pixel/cad/)
+→ [Полный список, который можно скопировать](https://docs.idryer.org/projects/pixel/bom/) · [Модели для печати](https://docs.idryer.org/projects/pixel/cad/)
 
 ## Сложность
 
@@ -131,10 +131,10 @@ PIXEL — часть iDryer, открытого проекта для тех, к
 
 ## Быстрый старт
 
-1. **Закажите комплектующие** по [списку](https://docs.idryer.org/projects/idryer/pixel/bom/).
-2. **Напечатайте корпус** — [модели](https://docs.idryer.org/projects/idryer/pixel/cad/).
+1. **Закажите комплектующие** по [списку](https://docs.idryer.org/projects/pixel/bom/).
+2. **Напечатайте корпус** — [модели](https://docs.idryer.org/projects/pixel/cad/).
 3. **Прошейте контроллер** через [install.idryer.org](https://install.idryer.org/). PIXEL появится в установщике вместе с первым выпуском прошивки.
-4. **Соберите** — [сборка по шагам с фотографиями](https://docs.idryer.org/projects/idryer/pixel/assembly/), [подключение](https://docs.idryer.org/projects/idryer/pixel/wiring/).
+4. **Соберите** — [сборка по шагам с фотографиями](https://docs.idryer.org/projects/pixel/assembly/), [подключение](https://docs.idryer.org/projects/pixel/wiring/).
 5. **Включите и отсканируйте QR-код** на панели. Приложение подключит её к Wi-Fi и к вашему аккаунту.
 
 <div align="center">
@@ -159,7 +159,7 @@ pio run -e hd-wf2-prod -t uploadfs --upload-port <порт>
 
 Для ESP32-S3-DevKitC-1 замените `hd-wf2-prod` на `esp32s3-devkitc-prod`.
 
-→ [Прошивка и первый запуск](https://docs.idryer.org/projects/idryer/pixel/setup/)
+→ [Прошивка и первый запуск](https://docs.idryer.org/projects/pixel/setup/)
 
 ## Что лежит в репозитории
 
