@@ -21,6 +21,9 @@ Weiter geht es mit [Gehäuse zusammenbauen](assembly.md) und [Anschluss](wiring.
 
 ### Aus dem Quellcode
 
+!!! warning "Bauen ist noch nicht möglich"
+    Das Bauen aus dem Quellcode funktioniert nach der nächsten Veröffentlichung von idryer-core. Der öffentlichen Version der Bibliothek fehlen noch Teile, die PIXEL braucht.
+
 Dieser Weg ist für alle, die die Firmware ändern. Wenn Sie nur ein PIXEL bauen, nehmen Sie den Browser. Die Firmware wird mit [PlatformIO](https://platformio.org/) gebaut, die Befehle geben Sie im Terminal ein.
 
 Sie brauchen PlatformIO, Git und ein USB-Kabel mit Datenleitungen:

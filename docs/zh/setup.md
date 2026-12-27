@@ -21,6 +21,9 @@ Next: [Case assembly](assembly.md) and [Wiring](wiring.md).
 
 ### From source
 
+!!! warning "Building is not available yet"
+    Building from source will work after the next idryer-core release. The public version of the library does not yet have the parts PIXEL needs.
+
 This way is for people who change the firmware. If you are just building a PIXEL, use the browser. The firmware is built with [PlatformIO](https://platformio.org/), and the commands are typed in a terminal.
 
 You need PlatformIO, Git and a USB cable with data lines:
