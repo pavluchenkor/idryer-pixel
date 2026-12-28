@@ -26,14 +26,14 @@ Fügen Sie die Quelle danach dem Feed hinzu oder wählen Sie sie in einer Zelle 
 ![Abschnitt Data sources](../img/pixel-ui-sources.png)
 ![Neue Quelle, Auswahl der Art](../img/pixel-ui-source-new.png)
 
-!!! note
+!!! note "Hinweis"
     Ein Wert auf dem Panel besteht aus lateinischen Buchstaben, Ziffern und Zeichen, höchstens 24 Zeichen. Schreiben Sie den Namen in lateinischen Buchstaben: Kyrillische Zeichen fehlen in den Schriften des Panels.
 
 ## Drucker
 
 Den Drucker fragt nicht das Portal ab, sondern Ihr PIXEL. Deshalb müssen Panel und Drucker im selben lokalen Netzwerk sein.
 
-!!! note
+!!! note "Hinweis"
     Ist am Drucker schon ein drahtloses iDryer-Gerät angeschlossen (Trockner, iHeater, Lagersystem), fügen Sie den Drucker hier nicht hinzu. Dieses Gerät übermittelt die Druckerdaten selbst.
 
 | Art der Quelle | Standardport | Zugangsdaten |

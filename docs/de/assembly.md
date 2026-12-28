@@ -8,7 +8,7 @@ Bevor Sie beginnen:
 - bereiten Sie die [Front](bom.md#front-part) vor: das Acrylglas oder eine andere Scheibe;
 - [laden Sie die Firmware](setup.md#flash-firmware) auf den Controller.
 
-!!! danger
+!!! danger "Gefahr"
     Das Netzkabel bleibt während des gesamten Zusammenbaus gezogen.
 
 ## Front

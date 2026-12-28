@@ -40,7 +40,7 @@ Sie können den Schlüssel jederzeit auf der Seite [Credentials](https://console
 
 ## Schlüssel erstellen
 
-!!! note
+!!! note "Hinweis"
     Erstellen Sie den Schlüssel in einem eigenen Google-Cloud-Projekt. Nehmen Sie keine Schlüssel aus Projekten, in denen andere Dienste von Ihnen laufen, zum Beispiel Firebase: Kontingent und Beschränkungen gelten dort gemeinsam.
 
 ### Schritt 1. Projekt erstellen
@@ -94,7 +94,7 @@ Klicken Sie auf **Show key** und kopieren Sie den Schlüssel mit der Schaltfläc
 
 ![Fenster mit Schlüssel und Kopierschaltfläche](../img/youtube-08-show-key.png)
 
-!!! warning
+!!! warning "Achtung"
     Veröffentlichen Sie den Schlüssel nicht und verschicken Sie ihn nicht in Nachrichten. Ist er in fremde Hände geraten, ersetzen Sie ihn auf der Seite [Credentials](https://console.cloud.google.com/apis/credentials).
 
 ### Schritt 7. Schlüssel im Portal einfügen

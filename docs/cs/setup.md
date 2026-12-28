@@ -32,7 +32,7 @@ With the factory Huidu firmware, the computer does not see the port of the board
 
 You do not need the jumper when you update PIXEL.
 
-The firmware is for HD-WF2 boards with the ESP32-S3 chip and has been tested on V7.2.0. Board V6.1.1 has a different chip, and the firmware does not work on it.
+The firmware is for HD-WF2 boards with the ESP32-S3 chip and has been tested on V7.2.0.
 
 #### Flashing
 

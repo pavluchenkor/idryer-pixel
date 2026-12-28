@@ -38,7 +38,7 @@ Die vollständige Liste mit Anforderungen und Links steht in der [Stückliste](b
 
 Außerdem brauchen Sie ein **2,4-GHz**-WLAN mit Internetzugang und ein iDryer-Konto. Das Konto ist kostenlos, Sie legen es auf [portal.idryer.org](https://portal.idryer.org/) oder in der App an.
 
-!!! note
+!!! note "Hinweis"
     Das Projekt befindet sich in einer frühen Entwicklungsphase. Bildschirme, Schaltflächen und Namen können sich ändern.
 
 ## Kurzer Ablauf
@@ -46,7 +46,7 @@ Außerdem brauchen Sie ein **2,4-GHz**-WLAN mit Internetzugang und ein iDryer-Ko
 !!! danger "Versorgung: nur 5 V"
     Ein Netzteil mit 12 V oder 24 V darf nicht verwendet werden.
 
-!!! warning
+!!! warning "Achtung"
     Verbinden oder trennen Sie Panels und Verstärker niemals bei eingeschalteter Versorgung.
 
 1. Laden Sie Firmware und Töne auf den Controller, solange die Panels noch nicht angeschlossen sind: [Firmware](setup.md#flash-firmware).

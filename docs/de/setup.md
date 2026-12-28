@@ -1,6 +1,6 @@
 # Firmware und erster Start
 
-!!! warning
+!!! warning "Achtung"
     Verbinden oder trennen Sie Panels und Verstärker niemals bei eingeschalteter Versorgung.
 
 <a id="flash-firmware"></a>
@@ -21,7 +21,7 @@ Mit der Werksfirmware von Huidu sieht der Computer den Port der Platine nicht. V
 
 ![HD-WF2: die Kontakte GPIO0 und GND sind eingekreist](../img/pixel-hd-wf2-gpio0.jpg)
 
-!!! warning
+!!! warning "Achtung"
     Berühren Sie nicht die Reihe mit vier Kontakten daneben: An einem davon liegen 5 V an.
 
 1. Trennen Sie die Platine von USB und vom Netzteil.
@@ -32,7 +32,7 @@ Mit der Werksfirmware von Huidu sieht der Computer den Port der Platine nicht. V
 
 Beim Aktualisieren von PIXEL brauchen Sie die Brücke nicht.
 
-Die Firmware passt zu HD-WF2-Platinen mit dem Chip ESP32-S3 und ist auf der Version V7.2.0 geprüft. Auf der Platine V6.1.1 sitzt ein anderer Chip, dort läuft die Firmware nicht.
+Die Firmware passt zu HD-WF2-Platinen mit dem Chip ESP32-S3 und ist auf der Version V7.2.0 geprüft.
 
 #### Flashen
 
@@ -93,7 +93,7 @@ Die Befehle unten gelten für den HD-WF2. Für den DevKitC ersetzen Sie `hd-wf2-
 
 Der erste Build dauert einige Minuten.
 
-!!! note
+!!! note "Hinweis"
     Geben Sie den Port immer an. So landet die Firmware nicht auf einem anderen Gerät, und es wird kein fremder Port gesucht.
 
 !!! warning "Der Befehl uploadfs löscht die Dateien auf dem Panel"
@@ -110,7 +110,7 @@ Normalerweise versetzt PlatformIO die Platine selbst in den Download-Modus. Reag
 | UART, 4 Kontakte | GND (Markierung ◁), RX, TX, 5V |
 | Download-Modus, 2 Kontakte | GND (quadratisches Pad), GPIO0 |
 
-!!! warning
+!!! warning "Achtung"
     Wenn die Platine über die Klemme versorgt wird, schließen Sie den 5V-Kontakt des Adapters nicht an. Entscheiden Sie das, bevor Sie die Kabel verbinden.
 
 1. Schalten Sie die Versorgung aus.

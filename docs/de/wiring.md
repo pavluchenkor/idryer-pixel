@@ -5,7 +5,7 @@
 !!! danger "Versorgung: nur 5 V"
     Panels, Controller und Verstärker arbeiten mit 5 V. Verwenden Sie ein Netzteil mit 5 V Ausgangsspannung. Die Masse aller Geräte muss verbunden sein.
 
-!!! warning
+!!! warning "Achtung"
     Verbinden oder trennen Sie Panels und Verstärker niemals bei eingeschalteter Versorgung.
 
 !!! danger "Netzspannung 110/230 V"
@@ -64,7 +64,7 @@ Stellen Sie nach dem ersten Start die Leistung Ihres Netzteils im Menü des Pane
 
 Die Hauptvariante des Controllers. Die Anschlüsse für die Panels und die Versorgungsklemme sind schon auf der Platine.
 
-!!! warning
+!!! warning "Achtung"
     Zulässige Versorgungsspannung des Controllers: 4,2–5,5 V.
 
 ![Platine HD-WF2: Versorgungsklemme, Anschlüsse 75EX1 und 75EX2](../img/pixel-hd-wf2-board.png)
@@ -171,7 +171,7 @@ Der HUB75-Anschluss hat zwei Spalten mit je 8 Kontakten. Halten Sie den Anschlus
 
 Signalkabel dürfen höchstens 20 cm lang sein und sollten ordentlich verlegt werden.
 
-!!! warning
+!!! warning "Achtung"
     Versorgen Sie die Panels nicht über den USB-Anschluss der Platine.
 
 ### Audioverstärker

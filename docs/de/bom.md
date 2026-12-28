@@ -89,7 +89,7 @@ Sie brauchen nur einen Controller: Variante 1 oder Variante 2.
     2. Prüfen Sie nach der Lieferung, ob auf dem Netzteil 5 V steht.
     3. Messen Sie vor dem Anschließen die Spannung an den Klemmen mit einem Multimeter.
 
-!!! warning
+!!! warning "Achtung"
     Ziehen Sie vor jeder Arbeit an den Leitungen mit 110/230 V das Netzkabel.
 
 Wählen Sie ein Netzkabel mit einem Stecker, der in die Steckdosen Ihres Landes passt. Verwenden Sie keine Adapter.

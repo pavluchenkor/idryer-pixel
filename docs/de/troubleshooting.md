@@ -1,6 +1,6 @@
 # Fehlerbehebung
 
-!!! warning
+!!! warning "Achtung"
     Schalten Sie die Versorgung aus, bevor Sie die Kabel prüfen.
 
 ## Das Panel leuchtet nicht

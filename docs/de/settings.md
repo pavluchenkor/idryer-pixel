@@ -42,7 +42,7 @@ Im Portal ist das der Block **Gerätemenü** auf der Seite des Panels. In der Ap
 
 ### Leistung des Netzteils
 
-!!! warning
+!!! warning "Achtung"
     Geben Sie die tatsächliche Leistung des Netzteils an. Ist der Wert zu hoch, bricht die Spannung bei hellen Bildschirmen ein: Das Panel verliert die Verbindung oder startet neu.
 
 Das Panel begrenzt die Helligkeit nach diesem Wert. Der Helligkeitsregler kann deshalb höher stehen, als das Panel tatsächlich leuchtet.
@@ -92,7 +92,7 @@ Netzwerk, Kopplung und Menüeinstellungen bleiben dabei erhalten. Animationen un
 
 Das Panel kann ein Update auch per WLAN vom Portal erhalten. Dann zeigt es **UPDATE** und **DO NOT POWER OFF**.
 
-!!! danger
+!!! danger "Gefahr"
     Schalten Sie die Versorgung nicht aus, solange **UPDATE** zu sehen ist.
 
 Die Firmware-Version steht in der ersten Zeile des Verbindungsbildschirms und auf der Seite des Panels.
