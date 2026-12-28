@@ -16,7 +16,7 @@ constexpr uint32_t kReserveBytes = 64 * 1024;
 constexpr size_t kNameLen = 16;
 
 // Список файлов меняет основной цикл, читает поток отрисовки. Замок держится
-// только на копирование: папка читается до него.
+// коротко: папка читается без него.
 SemaphoreHandle_t s_mutex = nullptr;
 
 struct Lock {
@@ -40,18 +40,33 @@ struct Store {
     return len > el && strcmp(name + len - el, ext) == 0;
   }
 
+  // Сверить имена с папкой на месте, без второго списка: файлы, которые есть,
+  // не пропадают из имён ни на миг. Замок — на одно имя, папка читается без него.
   void rescan() {
-    static char found[kMaxIcons][kNameLen]; // только основной цикл
-    static_assert(kMaxIcons >= kMaxFiles, "found");
-    int n = 0;
+    static_assert(kMaxIcons <= 64 && kMaxFiles <= 64, "seen");
+    uint64_t seen = 0;
     if (File d = LittleFS.open(dir))
-      for (File f = d.openNextFile(); f && n < max; f = d.openNextFile()) {
+      for (File f = d.openNextFile(); f; f = d.openNextFile()) {
         const char *name = f.name();
-        if (!f.isDirectory() && owns(name) && strlen(name) < kNameLen) strlcpy(found[n++], name, kNameLen);
+        if (f.isDirectory() || !owns(name) || strlen(name) >= kNameLen) continue;
+        Lock lock;
+        int i = 0;
+        while (i < count && strcmp(names[i], name) != 0) ++i;
+        if (i == max) continue;
+        if (i == count) {
+          strlcpy(names[i], name, kNameLen);
+          ++count;
+        }
+        seen |= 1ULL << i;
       }
     {
       Lock lock;
-      memcpy(names, found, n * kNameLen);
+      int n = 0;
+      for (int i = 0; i < count; ++i) {
+        if (!(seen >> i & 1)) continue;
+        if (n != i) memcpy(names[n], names[i], kNameLen);
+        ++n;
+      }
       count = n;
     }
     buildList();
