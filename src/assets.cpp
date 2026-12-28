@@ -4,6 +4,7 @@
 #include "assets.h"
 
 #include <LittleFS.h>
+#include <hal/hal_types.h>
 #include <pipe_receiver.h>
 
 
@@ -112,14 +113,24 @@ bool safeName(const Store &store, const char *name) {
 
 bool sinkBegin(const char *name, uint32_t size, void *ctx) {
   Store &store = *static_cast<Store *>(ctx);
-  if (!s_mounted || !safeName(store, name)) return false;
-  if (LittleFS.totalBytes() - LittleFS.usedBytes() < size + kReserveBytes) return false;
+  uint32_t freeBytes = 0;
+  // Порталу уходит одно слово refused, причина — в журнале.
+  auto refuse = [&](const char *why) {
+    HAL_LOG_WARN("ASSETS", "%s refused: %s, size=%u free=%u files=%d/%d", name, why, (unsigned)size, (unsigned)freeBytes,
+                 store.count, store.max);
+    return false;
+  };
+  if (!s_mounted) return refuse("not mounted");
+  if (!safeName(store, name)) return refuse("bad name");
+  freeBytes = LittleFS.totalBytes() - LittleFS.usedBytes();
+  if (freeBytes < size + kReserveBytes) return refuse("no space");
   char target[kPathLen];
   snprintf(target, sizeof(target), "%s/%s", store.dir, name);
   // Файл с таким именем заменяется; если файлов уже предел — отказ.
-  if (!LittleFS.exists(target) && store.count >= store.max) return false;
+  if (!LittleFS.exists(target) && store.count >= store.max) return refuse("too many files");
   LittleFS.remove(kPartPath);
   s_part = LittleFS.open(kPartPath, "w");
+  if (!s_part) return refuse("cannot open");
   s_into = &store;
   Lock lock;
   strlcpy(s_target, target, sizeof(s_target));
