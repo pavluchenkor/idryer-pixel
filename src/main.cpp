@@ -82,7 +82,7 @@ constexpr StateView kStateViews[] = {
 
 MatrixPanel_I2S_DMA *display = nullptr;
 pk::Canvas canvas;
-pk::Canvas fromCanvas; // снимок прежнего экрана на время перехода
+pk::Snapshot fromScreen; // прежний экран на время перехода
 PanelGamma gammaTable;
 
 LinkState shownState = LinkState::WifiConnecting;
@@ -368,7 +368,7 @@ void renderTask(void *) {
     const Shown next = chooseShown(state, now);
     const bool turn = next.item && now - pageSinceMs >= settings::pageMs(); // тот же экран заново
     if (next != shown || (!next.item && state != shownState)) {
-      fromCanvas.copyFrom(canvas);
+      fromScreen.take(canvas);
       // Экраны одного элемента перетекают друг в друга, смена элемента — шторкой.
       transitionType = next.item && shown.item && next.generation != shown.generation
                            ? pk::Transition::DiagonalWipe
@@ -423,7 +423,7 @@ void renderTask(void *) {
     if (inTransition) {
       const float progress = (float)(now - transitionStartMs) / pk::transitionMs(transitionType);
       if (progress >= 1) inTransition = false;
-      else pk::applyTransition(canvas, fromCanvas, transitionType, progress);
+      else pk::applyTransition(canvas, fromScreen, transitionType, progress);
     }
     drawTuneRing(now);
     canvas.present(display, gammaTable.lut);

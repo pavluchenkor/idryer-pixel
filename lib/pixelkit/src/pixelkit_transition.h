@@ -47,15 +47,31 @@ inline uint16_t transitionMs(Transition t) {
   }
 }
 
+// Уходящий экран на время перехода. Цвет RGB565: 8 КБ вместо 12 у холста.
+class Snapshot {
+public:
+  void take(const Canvas &c) {
+    const uint8_t *p = c.data();
+    for (int i = 0; i < kWidth * kHeight; ++i, p += 3)
+      px_[i] = (p[0] >> 3) << 11 | (p[1] >> 2) << 5 | p[2] >> 3;
+  }
+  Rgb at(int i) const {
+    const uint8_t r = px_[i] >> 11, g = px_[i] >> 5 & 63, b = px_[i] & 31;
+    return {(uint8_t)(r << 3 | r >> 2), (uint8_t)(g << 2 | g >> 4), (uint8_t)(b << 3 | b >> 2)};
+  }
+
+private:
+  uint16_t px_[kWidth * kHeight] = {};
+};
+
 // progress — 0…1. dst на входе содержит новый экран, на выходе — кадр перехода.
-inline void applyTransition(Canvas &dst, const Canvas &from, Transition type, float progress) {
+inline void applyTransition(Canvas &dst, const Snapshot &from, Transition type, float progress) {
   if (progress >= 1) return;
   if (progress < 0) progress = 0;
   // Плавный разгон и торможение.
   const float p = progress * progress * (3 - 2 * progress);
 
   uint8_t *out = dst.data();
-  const uint8_t *old = from.data();
 
   const bool wipe = type == Transition::DiagonalWipe || type == Transition::WipeRight ||
                     type == Transition::WipeDown || type == Transition::IrisRound;
@@ -90,11 +106,11 @@ inline void applyTransition(Canvas &dst, const Canvas &from, Transition type, fl
       else mix = constrain((front - u) / feather + 0.5f, 0.0f, 1.0f);
 
       uint8_t *o = &out[(y * kWidth + x) * 3];
-      const uint8_t *f = &old[(y * kWidth + x) * 3];
+      const Rgb f = from.at(y * kWidth + x);
       const int k = mix * 255;
-      o[0] = f[0] + (o[0] - f[0]) * k / 255;
-      o[1] = f[1] + (o[1] - f[1]) * k / 255;
-      o[2] = f[2] + (o[2] - f[2]) * k / 255;
+      o[0] = f.r + (o[0] - f.r) * k / 255;
+      o[1] = f.g + (o[1] - f.g) * k / 255;
+      o[2] = f.b + (o[2] - f.b) * k / 255;
 
       if (wipe) {
         const float d = fabsf(u - front);

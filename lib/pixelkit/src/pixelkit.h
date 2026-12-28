@@ -86,8 +86,6 @@ class Canvas {
 public:
   void clear() { memset(buf_, 0, sizeof(buf_)); }
 
-  // Снимок другого холста: нужен переходам, чтобы помнить уходящий экран.
-  void copyFrom(const Canvas &other) { memcpy(buf_, other.buf_, sizeof(buf_)); }
   uint8_t *data() { return buf_; }
   const uint8_t *data() const { return buf_; }
 
