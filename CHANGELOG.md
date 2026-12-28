@@ -11,7 +11,7 @@
 
 ### Changed
 
-- The core is idryer-core 3.1.0. PlatformIO downloads it, a second repository is not needed for the build.
+- The core is idryer-core 3.1.2. PlatformIO downloads it, a second repository is not needed for the build.
 - The Bambu Lab button is removed from the integrations: the panel connected to the printer but did not show its data.
 - The memory for an animation frame is allocated once at start-up.
 - The snapshot of the previous screen for a transition and the file list take 5 KB less memory.
