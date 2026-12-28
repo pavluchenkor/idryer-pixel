@@ -11,6 +11,7 @@
 
 #include <Arduino.h>
 #include <WiFi.h>
+#include <http_printers.h>
 #include <iDryer.h>
 #include <ota_receiver.h>
 #include <platform/arduino/EspTouchProvisioner.h>
@@ -333,6 +334,7 @@ void renderTask(void *) {
   TickType_t wake = xTaskGetTickCount();
   uint32_t appliedRevision = settings::displayRevision();
   for (;;) {
+    sound::tick();
 #ifdef PIXEL_DRAW_TEST
     if (s_drawOff) {
       vTaskDelay(pdMS_TO_TICKS(50));
@@ -549,6 +551,13 @@ void setup() {
   // Проба опроса меряет соединения сама — модуль ядра ей не мешает.
 #ifndef PIXEL_PRINTER_PROBE
   s_link.enableHttpPrinters(iDryer::PRINTERS_HTTP_MAX_PIXEL);
+#if IDRYER_WITH_BAMBU_PRINTERS
+  // Звук и рукопожатие с Bambu вместе не помещаются в память.
+  sound::holdWhile([] {
+    const auto *p = s_link.httpPrinters();
+    return p && p->bambuBusy();
+  });
+#endif
 #endif
   s_link.begin();
   // Приём OTA. Новую прошивку подтверждает boot_confirm, когда она поработала.

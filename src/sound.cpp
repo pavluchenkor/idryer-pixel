@@ -38,6 +38,9 @@ volatile bool s_tuneStarted = false;
 portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 bool s_busy = false;     // поток звука запущен
 char s_pending[16] = ""; // ждущий запрос
+uint32_t s_pendingMs = 0; // когда он появился
+constexpr uint32_t kMaxHoldMs = 3000;
+bool (*s_hold)() = nullptr;
 
 I2SClass s_i2s;
 
@@ -215,10 +218,22 @@ bool tuneNote(uint32_t nowMs, uint8_t &degree, uint32_t &sinceMs, uint16_t &ms) 
 
 void play(const char *name) {
   if (!name || !*name) return;
+  const uint32_t now = millis();
   portENTER_CRITICAL(&s_lock);
+  if (!s_pending[0]) s_pendingMs = now;
   strlcpy(s_pending, name, sizeof(s_pending));
-  const bool start = !s_busy;
-  s_busy = true;
+  portEXIT_CRITICAL(&s_lock);
+  tick();
+}
+
+void holdWhile(bool (*busy)()) { s_hold = busy; }
+
+void tick() {
+  const bool hold = s_hold && s_hold();
+  const uint32_t now = millis();
+  portENTER_CRITICAL(&s_lock);
+  const bool start = s_pending[0] && !s_busy && (!hold || (int32_t)(now - s_pendingMs) >= (int32_t)kMaxHoldMs);
+  if (start) s_busy = true;
   portEXIT_CRITICAL(&s_lock);
   if (!start) return;
   // Ядро 0: отрисовка и основной цикл — на ядре 1.
