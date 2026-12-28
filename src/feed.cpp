@@ -3,6 +3,7 @@
 
 #include "feed.h"
 #include "assets.h"
+#include "feed_skip_rule.h"
 #include <hal/hal_types.h>
 
 #include <LittleFS.h>
@@ -36,6 +37,7 @@ bool s_ringEmpty = false;
 uint32_t s_lastRequestMs = 0;
 bool s_everRequested = false;
 char s_skipCursor[sizeof(Item::cursor)] = ""; // пропущенный элемент: следующий запрашивается после него
+SkipRule s_skips;
 // Запросов подряд без ответа портала: пауза между ними растёт (5, 10, 20, 40 с,
 // дальше раз в минуту) — при «замёрзшей» связи панель не забивает память.
 uint8_t s_unanswered = 0;
@@ -321,6 +323,7 @@ void onItem(JsonObjectConst args) {
   fillMember(item, args);
   fillPrinter(item, args);
   fillSlots(item, args);
+  s_skips.ring = args["n"] | 1;
   s_urgent = args["ev"] | false;
   item.outOfTurn = s_urgent;
   item.valid = true;
@@ -419,13 +422,14 @@ void skipNext() {
   strlcpy(s_skipCursor, next().cursor, sizeof(s_skipCursor));
   next().valid = false;
   s_wantNext = true;
-  s_everRequested = false; // запрос — сразу, не ждать повтора
+  if (s_skips.skip()) s_everRequested = false; // запрос — сразу, не ждать повтора
 }
 
 bool advance(uint32_t now) {
   if (!ready(next(), now)) return false;
   cur().valid = false;
   s_current ^= 1;
+  s_skips.shown();
   s_wantNext = false;
   s_urgent = false;
   ++s_generation;
