@@ -462,8 +462,8 @@ void cardVolume(uint8_t, JsonObjectConst args) {
   // Звук-образец: слышно, насколько громко.
   sound::play("info");
 }
-// Вызов прибора: панель подаёт звук.
-void cardFind(uint8_t, JsonObjectConst) { sound::play("info"); }
+// Вызов прибора: мотив с кольцами, как при включении.
+void cardFind(uint8_t, JsonObjectConst) { sound::play("boot"); }
 
 void declareCard() {
   auto &card = s_link.card();

@@ -2,7 +2,14 @@
 
 **[Русская версия](CHANGELOG.ru.md)**
 
-## [0.1.1] — unreleased
+## [0.1.2] — unreleased
+
+### Changed
+
+- The `info`, `warning` and `error` signals are the same as in the iDryer app.
+- When called with the bell, the panel plays the tune with coloured rings, as it does at startup.
+
+## [0.1.1] — 2026-12-28
 
 ### Added
 

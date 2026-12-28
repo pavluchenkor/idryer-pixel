@@ -65,13 +65,13 @@ Press a name to listen.
 
 | Sound | Length | When it plays |
 |---|---|---|
-| [Info](../img/sound-info.wav) | about 0.6 s | the mode of a device in the feed changed, for example drying finished; a printer finished printing; the panel was called with the bell; the volume was changed |
-| [Error](../img/sound-error.wav) | about 1.6 s | a device or printer has a new error |
-| [Warning](../img/sound-warning.wav) | about 1 s | on a screen for which you chose **Warning** |
+| [Info](../img/sound-info.wav) | about 1 s | the mode of a device in the feed changed, for example drying finished; a printer finished printing; the volume was changed |
+| [Error](../img/sound-error.wav) | about 7 s | a device or printer has a new error |
+| [Warning](../img/sound-warning.wav) | about 5 s | on a screen for which you chose **Warning** |
 
 The same error does not sound again on the next loops.
 
-When it starts, the panel plays a five-note tune with coloured rings. The same tune plays instead of the signals if you have not loaded the sounds with the `uploadfs` command.
+When it starts or is called with the bell, the panel plays a five-note tune with coloured rings. The same tune plays instead of the signals if you have not loaded the sounds with the `uploadfs` command.
 
 ## Updating the firmware
 

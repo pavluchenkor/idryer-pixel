@@ -65,13 +65,13 @@ Klicken Sie auf den Namen, um den Ton zu hören.
 
 | Ton | Dauer | Wann er erklingt |
 |---|---|---|
-| [Info](../img/sound-info.wav) | etwa 0,6 s | der Modus eines Geräts im Feed hat gewechselt, zum Beispiel ist die Trocknung zu Ende; ein Drucker ist fertig; das Panel wurde über die Glocke gerufen; die Lautstärke wurde geändert |
-| [Error](../img/sound-error.wav) | etwa 1,6 s | ein Gerät oder Drucker meldet einen neuen Fehler |
-| [Warning](../img/sound-warning.wav) | etwa 1 s | auf einem Bildschirm, für den Sie **Warnung** gewählt haben |
+| [Info](../img/sound-info.wav) | etwa 1 s | der Modus eines Geräts im Feed hat gewechselt, zum Beispiel ist die Trocknung zu Ende; ein Drucker ist fertig; die Lautstärke wurde geändert |
+| [Error](../img/sound-error.wav) | etwa 7 s | ein Gerät oder Drucker meldet einen neuen Fehler |
+| [Warning](../img/sound-warning.wav) | etwa 5 s | auf einem Bildschirm, für den Sie **Warnung** gewählt haben |
 
 Derselbe Fehler erklingt in den nächsten Durchläufen nicht noch einmal.
 
-Beim Einschalten spielt das Panel eine Melodie aus fünf Tönen mit farbigen Ringen. Dieselbe Melodie erklingt anstelle der Signaltöne, wenn Sie die Töne nicht mit dem Befehl `uploadfs` geladen haben.
+Beim Einschalten und beim Ruf über die Glocke spielt das Panel eine Melodie aus fünf Tönen mit farbigen Ringen. Dieselbe Melodie erklingt anstelle der Signaltöne, wenn Sie die Töne nicht mit dem Befehl `uploadfs` geladen haben.
 
 ## Firmware aktualisieren
 
