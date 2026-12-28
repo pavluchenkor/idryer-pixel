@@ -7,7 +7,7 @@
 #                             Суффикс «-debug.<время>» уходит и в прошивку (VERSION_SUFFIX
 #                             в src/version.h): устройство сообщает ту же версию, что у сборки.
 #   IDRYER_FLASHER_RELEASE=1  firmware/idryer-pixel/prod/<плата>/v<версия>/: ветка main,
-#                             тег v<версия> на HEAD, чистое дерево, idryer-core на чистом main.
+#                             тег v<версия> на HEAD, чистое дерево, idryer-core по метке или локальный на чистом main.
 # Веб-установщик (манифест, versions.json) не трогается: Pixel в нём нет.
 # Путь к флешеру — IDRYER_FLASHER_PORTAL_PATH. Порядок: dev-docs/ota-debug.md.
 
@@ -85,6 +85,8 @@ def _release_problems(version):
     if _dirty(_proj_dir):
         problems.append("незакоммиченные изменения в idryer-pixel")
     core = (_proj_dir / "lib" / "idryer-core").resolve()
+    if not core.exists():
+        return problems  # ядро скачано по метке из platformio.ini
     if _git(core, "rev-parse", "--abbrev-ref", "HEAD") not in ("main", "master"):
         problems.append("idryer-core не на main")
     elif _dirty(core):

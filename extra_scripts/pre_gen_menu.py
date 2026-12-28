@@ -41,8 +41,12 @@ Import("env")
 PROJECT_DIR = Path(env["PROJECT_DIR"])
 OUT_DIR     = PROJECT_DIR / "src" / "menu"
 YAML_PATH   = OUT_DIR / "menu.yaml"
-GEN_PATH      = PROJECT_DIR / "lib" / "idryer-core" / "menu" / "menu_gen.py"
-TEMPLATE_PATH = PROJECT_DIR / "lib" / "idryer-core" / "menu" / "menu.template.yaml"
+# Ядро — папка в lib/ или библиотека, скачанная PlatformIO по ссылке.
+CORE_DIR = PROJECT_DIR / "lib" / "idryer-core"
+if not CORE_DIR.exists():
+    CORE_DIR = Path(env.subst("$PROJECT_LIBDEPS_DIR")) / env["PIOENV"] / "idryer-core"
+GEN_PATH      = CORE_DIR / "menu" / "menu_gen.py"
+TEMPLATE_PATH = CORE_DIR / "menu" / "menu.template.yaml"
 
 GREEN = "\033[92m"
 YELLOW = "\033[93m"
@@ -81,12 +85,12 @@ def _run() -> None:
     if not YAML_PATH.exists():
         print(f"  {YELLOW}[menu_gen] src/menu/menu.yaml не найден — генерация пропущена{RESET}")
         if TEMPLATE_PATH.exists():
-            print(f"  {YELLOW}[menu_gen] стартовый шаблон: {TEMPLATE_PATH.relative_to(PROJECT_DIR)}{RESET}")
-            print(f"  {YELLOW}[menu_gen] cp {TEMPLATE_PATH.relative_to(PROJECT_DIR)} src/menu/menu.yaml{RESET}")
+            print(f"  {YELLOW}[menu_gen] стартовый шаблон: {TEMPLATE_PATH}{RESET}")
+            print(f"  {YELLOW}[menu_gen] cp {TEMPLATE_PATH} src/menu/menu.yaml{RESET}")
         return
     if not GEN_PATH.exists():
         print(f"  {RED}[menu_gen] generator not found: {GEN_PATH}{RESET}")
-        print(f"  {RED}[menu_gen] check that lib/idryer-core points to a valid checkout{RESET}")
+        print(f"  {RED}[menu_gen] idryer-core not found in lib/ or among downloaded libraries{RESET}")
         return
 
     if not _needs_regen():

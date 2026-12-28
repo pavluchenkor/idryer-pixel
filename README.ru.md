@@ -145,13 +145,10 @@ PIXEL — часть iDryer, открытого проекта для тех, к
 
 ## Сборка из исходного кода
 
-> **Сборка пока недоступна.** Она заработает после выпуска новой версии idryer-core: в открытой версии библиотеки пока нет частей, которые нужны PIXEL.
-
-Нужны [PlatformIO](https://platformio.org/) и Git. Обе команды `git clone` выполните в одной папке:
+Нужны [PlatformIO](https://platformio.org/) и Git. Библиотеку idryer-core PlatformIO скачает сам.
 
 ```sh
 git clone https://github.com/pavluchenkor/idryer-pixel
-git clone https://github.com/pavluchenkor/idryer-core docs/idryer-core
 cd idryer-pixel
 pio run -e hd-wf2-prod -t upload --upload-port <порт>
 pio run -e hd-wf2-prod -t uploadfs --upload-port <порт>

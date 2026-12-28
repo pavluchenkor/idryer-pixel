@@ -145,13 +145,10 @@ You also need wires with crimp terminals and heat-shrink, M3 screws, M3 heat-set
 
 ## Building from source
 
-> **Building is not available yet.** It will work after the next idryer-core release: the public version of the library does not yet have the parts PIXEL needs.
-
-You need [PlatformIO](https://platformio.org/) and Git. Run both `git clone` commands in the same folder:
+You need [PlatformIO](https://platformio.org/) and Git. PlatformIO downloads the idryer-core library itself.
 
 ```sh
 git clone https://github.com/pavluchenkor/idryer-pixel
-git clone https://github.com/pavluchenkor/idryer-core docs/idryer-core
 cd idryer-pixel
 pio run -e hd-wf2-prod -t upload --upload-port <port>
 pio run -e hd-wf2-prod -t uploadfs --upload-port <port>
