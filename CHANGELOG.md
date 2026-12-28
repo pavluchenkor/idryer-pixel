@@ -2,6 +2,25 @@
 
 **[Русская версия](CHANGELOG.ru.md)**
 
+## [0.1.1] — unreleased
+
+### Added
+
+- Own `info`, `warning` and `error` sounds.
+- A new firmware version is confirmed after the panel connects to the portal. If it does not start, the panel returns to the previous version.
+
+### Changed
+
+- The core is idryer-core 3.1.0. PlatformIO downloads it, a second repository is not needed for the build.
+- The memory for an animation frame is allocated once at start-up.
+- The snapshot of the previous screen for a transition and the file list take 5 KB less memory.
+
+### Fixed
+
+- The screen no longer stays black after a file is received: the animation list is protected from reading during an update.
+- Printer polling is part of the normal build. Before, a build from the repository did not contain it.
+- The build stops if the firmware does not fit the partition.
+
 ## [0.1.0] — 2026-12-08
 
 ### Added
