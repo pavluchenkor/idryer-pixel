@@ -13,6 +13,29 @@ Flashen Sie den Controller vor dem Zusammenbau. Panels und Netzteil brauchen Sie
 
 Der Installer enthält die Firmware für den HD-WF2. Für den DevKitC-1 [bauen Sie sie aus dem Quellcode](#flash-sounds).
 
+<a id="new-board"></a>
+
+#### Neue Platine: zwei Kontakte verbinden
+
+Mit der Werksfirmware von Huidu sieht der Computer den Port der Platine nicht. Verbinden Sie vor dem ersten Flashen die Kontakte **GPIO0** und **GND**. Sie sind auf dem Foto eingekreist.
+
+![HD-WF2: die Kontakte GPIO0 und GND sind eingekreist](../img/pixel-hd-wf2-gpio0.jpg)
+
+!!! warning
+    Berühren Sie nicht die Reihe mit vier Kontakten daneben: An einem davon liegen 5 V an.
+
+1. Trennen Sie die Platine von USB und vom Netzteil.
+2. Verbinden Sie die beiden Kontakte mit einem Stück Draht oder einer Metallpinzette.
+3. Halten Sie die Kontakte verbunden und schließen Sie USB an. Die Platine erscheint in der Portliste als **USB JTAG/serial debug unit**.
+4. Flashen Sie die Platine mit den Schritten unten. Geben Sie im Fenster des Installers kein WLAN ein: Solange die Kontakte verbunden sind, startet die Firmware nicht.
+5. Trennen Sie USB, entfernen Sie die Brücke und schließen Sie USB wieder an.
+
+Beim Aktualisieren von PIXEL brauchen Sie die Brücke nicht.
+
+Die Firmware passt zu HD-WF2-Platinen mit dem Chip ESP32-S3 und ist auf der Version V7.2.0 geprüft. Auf der Platine V6.1.1 sitzt ein anderer Chip, dort läuft die Firmware nicht.
+
+#### Flashen
+
 1. Verbinden Sie den HD-WF2 über seinen USB-A-Anschluss und ein USB-Kabel mit Datenleitungen mit dem Computer.
 2. Öffnen Sie [install.idryer.org](https://install.idryer.org/) in Chrome oder Edge und wählen Sie **iDryer Pixel**.
 3. Starten Sie das Flashen und wählen Sie den Port der Platine.
@@ -78,7 +101,7 @@ Der erste Build dauert einige Minuten.
 
 ### HD-WF2: wenn sich die Platine nicht flashen lässt
 
-Normalerweise versetzt PlatformIO die Platine selbst in den Download-Modus. Reagiert die Platine nicht über USB, flashen Sie sie über einen USB-UART-Adapter mit **3,3-V**-Logik.
+Normalerweise versetzt PlatformIO die Platine selbst in den Download-Modus. Reagiert die Platine nicht über USB, [verbinden Sie zuerst die zwei Kontakte](#new-board). Hilft das nicht, flashen Sie sie über einen USB-UART-Adapter mit **3,3-V**-Logik.
 
 ![UART-Anschluss und GPIO0-Kontakte auf dem HD-WF2](../img/pixel-hd-wf2-uart.png)
 

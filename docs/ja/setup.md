@@ -13,6 +13,29 @@ Flash the controller before you assemble the panel. You don't need the panels or
 
 The installer has the firmware for HD-WF2. For DevKitC-1, [build it from source](#flash-sounds).
 
+<a id="new-board"></a>
+
+#### New board: short two contacts
+
+With the factory Huidu firmware, the computer does not see the port of the board. Before you flash it for the first time, short the **GPIO0** and **GND** contacts. They are circled in the photo.
+
+![HD-WF2: the GPIO0 and GND contacts are circled](../img/pixel-hd-wf2-gpio0.jpg)
+
+!!! warning
+    Do not touch the row of four contacts next to them: one of them carries 5 V.
+
+1. Disconnect the board from USB and from the power supply.
+2. Short the two contacts with a piece of wire or metal tweezers.
+3. Keep them shorted and connect USB. The board appears in the list of ports as **USB JTAG/serial debug unit**.
+4. Flash the board with the steps below. Do not enter Wi-Fi in the installer window: the firmware does not start while the contacts are shorted.
+5. Disconnect USB, remove the jumper and connect USB again.
+
+You do not need the jumper when you update PIXEL.
+
+The firmware is for HD-WF2 boards with the ESP32-S3 chip and has been tested on V7.2.0. Board V6.1.1 has a different chip, and the firmware does not work on it.
+
+#### Flashing
+
 1. Connect HD-WF2 to the computer through its USB-A connector with a USB cable that has data lines.
 2. Open [install.idryer.org](https://install.idryer.org/) in Chrome or Edge and choose **iDryer Pixel**.
 3. Start flashing and choose the port of the board.
@@ -78,7 +101,7 @@ The first build takes a few minutes.
 
 ### HD-WF2: if the board won't flash
 
-PlatformIO usually puts the board into download mode by itself. If the board does not respond over USB, flash it through a USB–UART adapter with **3.3 V** logic.
+PlatformIO usually puts the board into download mode by itself. If the board does not respond over USB, [short the two contacts](#new-board) first. If that does not help, flash it through a USB–UART adapter with **3.3 V** logic.
 
 ![UART connector and GPIO0 contacts on HD-WF2](../img/pixel-hd-wf2-uart.png)
 
