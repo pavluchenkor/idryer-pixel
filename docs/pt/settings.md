@@ -80,11 +80,10 @@ You can update the panel from a computer over USB: through [install.idryer.org](
 From source:
 
 1. Open the folder where you downloaded the files.
-2. Update both parts:
+2. Update them:
 
     ```sh
     git -C idryer-pixel pull
-    git -C docs/idryer-core pull
     ```
 
 3. Go to `idryer-pixel` and [load the firmware](setup.md#flash-sounds) again.

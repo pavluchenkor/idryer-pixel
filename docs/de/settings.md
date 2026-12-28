@@ -80,11 +80,10 @@ Sie können das Panel vom Computer aus über USB aktualisieren: über [install.i
 Aus dem Quellcode:
 
 1. Öffnen Sie den Ordner, in den Sie die Dateien heruntergeladen haben.
-2. Aktualisieren Sie beide Teile:
+2. Aktualisieren Sie sie:
 
     ```sh
     git -C idryer-pixel pull
-    git -C docs/idryer-core pull
     ```
 
 3. Wechseln Sie in `idryer-pixel` und [laden Sie die Firmware](setup.md#flash-sounds) noch einmal.

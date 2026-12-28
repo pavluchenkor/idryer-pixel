@@ -11,20 +11,20 @@ Flashen Sie den Controller vor dem Zusammenbau. Panels und Netzteil brauchen Sie
 
 ### Im Browser
 
-PIXEL erscheint im Installer zusammen mit der ersten Firmware-Veröffentlichung.
+Der Installer enthält die Firmware für den HD-WF2. Für den DevKitC-1 [bauen Sie sie aus dem Quellcode](#flash-sounds).
 
-1. Verbinden Sie den Controller über ein USB-Kabel mit Datenleitungen mit dem Computer: den HD-WF2 am USB-A-Anschluss, den DevKitC-1 am Anschluss **UART**.
+1. Verbinden Sie den HD-WF2 über seinen USB-A-Anschluss und ein USB-Kabel mit Datenleitungen mit dem Computer.
 2. Öffnen Sie [install.idryer.org](https://install.idryer.org/) in Chrome oder Edge und wählen Sie **iDryer Pixel**.
-3. Wählen Sie Ihren Controller.
-4. Klicken Sie auf **Connect** und wählen Sie den Port.
-5. Klicken Sie auf **Install** und warten Sie, bis der Vorgang fertig ist.
+3. Starten Sie das Flashen und wählen Sie den Port der Platine.
+4. Klicken Sie auf **Install** und warten Sie, bis der Vorgang fertig ist.
+5. Geben Sie im selben Fenster Ihr WLAN ein oder [richten Sie es später mit dem Smartphone ein](#wifi).
+
+!!! warning "Das Flashen kann die Einstellungen löschen"
+    Wird der Speicher gelöscht, verliert das Panel WLAN, Kopplung und Druckerliste. Richten Sie sie neu ein.
 
 Weiter geht es mit [Gehäuse zusammenbauen](assembly.md) und [Anschluss](wiring.md).
 
 ### Aus dem Quellcode
-
-!!! warning "Bauen ist noch nicht möglich"
-    Das Bauen aus dem Quellcode funktioniert nach der nächsten Veröffentlichung von idryer-core. Der öffentlichen Version der Bibliothek fehlen noch Teile, die PIXEL braucht.
 
 Dieser Weg ist für alle, die die Firmware ändern. Wenn Sie nur ein PIXEL bauen, nehmen Sie den Browser. Die Firmware wird mit [PlatformIO](https://platformio.org/) gebaut, die Befehle geben Sie im Terminal ein.
 
@@ -37,11 +37,10 @@ Sie brauchen PlatformIO, Git und ein USB-Kabel mit Datenleitungen:
 
 #### Dateien herunterladen
 
-Die Firmware braucht die iDryer-Bibliothek. Sie liegt in einem eigenen Repository, und die Ordner müssen genau so liegen, wie es die Befehle vorgeben. Führen Sie beide Befehle im selben Ordner aus, der Ordner `docs` wird automatisch angelegt:
+Die iDryer-Bibliothek lädt PlatformIO beim Bauen selbst herunter.
 
 ```sh
 git clone https://github.com/pavluchenkor/idryer-pixel
-git clone https://github.com/pavluchenkor/idryer-core docs/idryer-core
 cd idryer-pixel
 ```
 

@@ -11,20 +11,20 @@ Flash the controller before you assemble the panel. You don't need the panels or
 
 ### In the browser
 
-PIXEL will appear in the installer together with the first firmware release.
+The installer has the firmware for HD-WF2. For DevKitC-1, [build it from source](#flash-sounds).
 
-1. Connect the controller to the computer with a USB cable that has data lines: HD-WF2 through its USB-A connector, DevKitC-1 through its **UART** port.
+1. Connect HD-WF2 to the computer through its USB-A connector with a USB cable that has data lines.
 2. Open [install.idryer.org](https://install.idryer.org/) in Chrome or Edge and choose **iDryer Pixel**.
-3. Choose your controller.
-4. Press **Connect** and choose the port.
-5. Press **Install** and wait until it finishes.
+3. Start flashing and choose the port of the board.
+4. Press **Install** and wait until it finishes.
+5. Enter your Wi-Fi network in the same window, or [set it up from the phone](#wifi) later.
+
+!!! warning "Flashing can erase the settings"
+    If the memory is erased, the panel loses its Wi-Fi network, pairing and list of printers. Set them up again.
 
 Next: [Case assembly](assembly.md) and [Wiring](wiring.md).
 
 ### From source
-
-!!! warning "Building is not available yet"
-    Building from source will work after the next idryer-core release. The public version of the library does not yet have the parts PIXEL needs.
 
 This way is for people who change the firmware. If you are just building a PIXEL, use the browser. The firmware is built with [PlatformIO](https://platformio.org/), and the commands are typed in a terminal.
 
@@ -37,11 +37,10 @@ You need PlatformIO, Git and a USB cable with data lines:
 
 #### Download the files
 
-The firmware needs the iDryer library. It is in a separate repository, and the folders must be placed exactly as the commands do it. Run both commands in the same folder; the `docs` folder is created for you:
+PlatformIO downloads the iDryer library itself during the build.
 
 ```sh
 git clone https://github.com/pavluchenkor/idryer-pixel
-git clone https://github.com/pavluchenkor/idryer-core docs/idryer-core
 cd idryer-pixel
 ```
 

@@ -133,7 +133,7 @@ PIXEL — часть iDryer, открытого проекта для тех, к
 
 1. **Закажите комплектующие** по [списку](https://docs.idryer.org/projects/pixel/bom/).
 2. **Напечатайте корпус** — [модели](https://docs.idryer.org/projects/pixel/cad/).
-3. **Прошейте контроллер** через [install.idryer.org](https://install.idryer.org/). PIXEL появится в установщике вместе с первым выпуском прошивки.
+3. **Прошейте контроллер** через [install.idryer.org](https://install.idryer.org/).
 4. **Соберите** — [сборка по шагам с фотографиями](https://docs.idryer.org/projects/pixel/assembly/), [подключение](https://docs.idryer.org/projects/pixel/wiring/).
 5. **Включите и отсканируйте QR-код** на панели. Приложение подключит её к Wi-Fi и к вашему аккаунту.
 

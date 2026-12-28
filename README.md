@@ -133,7 +133,7 @@ You also need wires with crimp terminals and heat-shrink, M3 screws, M3 heat-set
 
 1. **Order the parts** from the [list](https://docs.idryer.org/en/projects/pixel/bom/).
 2. **Print the case** — [models](https://docs.idryer.org/en/projects/pixel/cad/).
-3. **Flash the controller** at [install.idryer.org](https://install.idryer.org/). PIXEL will appear in the installer together with the first firmware release.
+3. **Flash the controller** at [install.idryer.org](https://install.idryer.org/).
 4. **Put it together** — [step-by-step assembly with photos](https://docs.idryer.org/en/projects/pixel/assembly/), [wiring](https://docs.idryer.org/en/projects/pixel/wiring/).
 5. **Switch it on and scan the QR code** on the panel. The app connects it to Wi-Fi and to your account.
 

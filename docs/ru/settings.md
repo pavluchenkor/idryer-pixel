@@ -80,11 +80,10 @@
 Из исходного кода:
 
 1. Откройте папку, куда вы скачивали файлы.
-2. Обновите обе части:
+2. Обновите их:
 
     ```sh
     git -C idryer-pixel pull
-    git -C docs/idryer-core pull
     ```
 
 3. Перейдите в `idryer-pixel` и повторите [загрузку прошивки](setup.md#flash-sounds).
