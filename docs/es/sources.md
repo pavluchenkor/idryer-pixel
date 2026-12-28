@@ -42,6 +42,8 @@ The printer is polled by your PIXEL, not by the portal. So the panel and the pri
 | FlashForge (HTTP) | 8898 | **Serial number** and **Check code** |
 | PrusaLink (HTTP) | 80 | **User** and **Password** |
 
+FlashForge and PrusaLink have been tested with emulators, but not yet with real printers.
+
 ### Macro for Klipper
 
 The `iDryerDataSource` macro gives the temperature, progress and time left. You add it to the printer's configuration once.

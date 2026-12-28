@@ -16,7 +16,7 @@
 
 A 128×32 LED panel about half a metre wide. Connect one 3D printer or several at once: the progress bar, percentage, time left and temperatures are always in view, with no Klipper tab open and no phone in your hand. When a print finishes or a printer stops with an error, the panel plays a sound.
 
-Works with **Klipper (Moonraker)**, **FlashForge** and **PrusaLink**, up to 10 printers per panel.
+Works with **Klipper (Moonraker)**, **FlashForge** and **PrusaLink**, up to 10 printers per panel. FlashForge and PrusaLink have been tested with emulators, but not yet with real printers.
 
 <div align="center">
 

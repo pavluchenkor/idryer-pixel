@@ -42,6 +42,8 @@ Den Drucker fragt nicht das Portal ab, sondern Ihr PIXEL. Deshalb müssen Panel 
 | FlashForge (HTTP) | 8898 | **Seriennummer** und **Check code** |
 | PrusaLink (HTTP) | 80 | **Benutzer** und **Passwort** |
 
+FlashForge und PrusaLink wurden mit Emulatoren geprüft, mit echten Druckern noch nicht.
+
 ### Makro für Klipper
 
 Das Makro `iDryerDataSource` liefert Temperatur, Fortschritt und Restzeit. Es wird einmal in die Konfiguration des Druckers eingetragen.
