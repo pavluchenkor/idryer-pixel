@@ -45,7 +45,7 @@ The printer is polled by your PIXEL, not by the portal. So the panel and the pri
 
 FlashForge and PrusaLink have been tested with emulators, but not yet with real printers.
 
-Bambu Lab printers are supported from firmware 0.1.3. Polling has been tested with simulated printers, and not yet with a real printer. To check your printer, see [Check a Bambu Lab printer](bambu-check.md).
+Polling of Bambu Lab printers has been tested with simulated printers, and not yet with a real printer. To check your printer, see [Check a Bambu Lab printer](bambu-check.md).
 
 ### Macro for Klipper
 

@@ -45,7 +45,7 @@ Den Drucker fragt nicht das Portal ab, sondern Ihr PIXEL. Deshalb müssen Panel 
 
 FlashForge und PrusaLink wurden mit Emulatoren geprüft, mit echten Druckern noch nicht.
 
-Bambu-Lab-Drucker werden ab Firmware 0.1.3 unterstützt. Die Abfrage ist mit simulierten Druckern geprüft, mit einem echten Drucker noch nicht. So prüfen Sie Ihren Drucker: [Bambu-Lab-Drucker prüfen](bambu-check.md).
+Die Abfrage von Bambu-Lab-Druckern ist mit simulierten Druckern geprüft, mit einem echten Drucker noch nicht. So prüfen Sie Ihren Drucker: [Bambu-Lab-Drucker prüfen](bambu-check.md).
 
 ### Makro für Klipper
 

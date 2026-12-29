@@ -3,7 +3,7 @@
 Das Programm `bambu_report.py` zeigt, ob iDryer Ihren Bambu-Lab-Drucker versteht. Sie brauchen nur einen Computer. Ein PIXEL ist für die Prüfung nicht nötig.
 
 !!! note "Mit einem echten Drucker noch nicht geprüft"
-    PIXEL fragt Bambu-Lab-Drucker ab Firmware 0.1.3 ab. Die Abfrage ist auf dem Panel mit simulierten Druckern geprüft, mit einem echten Drucker noch nicht.
+    Die Abfrage von Bambu-Lab-Druckern ist auf dem Panel mit simulierten Druckern geprüft, mit einem echten Drucker noch nicht.
 
 Das Programm liegt im Repository des iDryer-Kerns: [tools/bambu-report](https://github.com/pavluchenkor/idryer-core/tree/main/tools/bambu-report). Es liest die Berichte des Druckers nach denselben Regeln wie die PIXEL-Firmware. Druck und Druckereinstellungen ändert es nicht.
 
