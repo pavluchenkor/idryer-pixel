@@ -41,10 +41,11 @@ Den Drucker fragt nicht das Portal ab, sondern Ihr PIXEL. Deshalb müssen Panel 
 | Klipper (Moonraker HTTP) | 7125 | **API key**: im Heimnetz meist nicht nötig, lassen Sie das Feld leer |
 | FlashForge (HTTP) | 8898 | **Seriennummer** und **Check code** |
 | PrusaLink (HTTP) | 80 | **Benutzer** und **Passwort** |
+| Bambu Lab | nicht nötig | **Seriennummer** und **LAN-Zugangscode** |
 
 FlashForge und PrusaLink wurden mit Emulatoren geprüft, mit echten Druckern noch nicht.
 
-Bambu Lab wird noch nicht unterstützt. Wie Sie Ihren Drucker prüfen und dabei helfen: [Bambu-Lab-Drucker prüfen](bambu-check.md).
+Bambu-Lab-Drucker werden ab Firmware 0.1.3 unterstützt. Die Abfrage ist mit simulierten Druckern geprüft, mit einem echten Drucker noch nicht. So prüfen Sie Ihren Drucker: [Bambu-Lab-Drucker prüfen](bambu-check.md).
 
 ### Makro für Klipper
 

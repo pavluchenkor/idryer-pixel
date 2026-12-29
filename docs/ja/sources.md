@@ -41,10 +41,11 @@ The printer is polled by your PIXEL, not by the portal. So the panel and the pri
 | Klipper (Moonraker HTTP) | 7125 | **API key**: usually not needed on a home network, leave it empty |
 | FlashForge (HTTP) | 8898 | **Serial number** and **Check code** |
 | PrusaLink (HTTP) | 80 | **User** and **Password** |
+| Bambu Lab | not needed | **Serial number** and **LAN access code** |
 
 FlashForge and PrusaLink have been tested with emulators, but not yet with real printers.
 
-Bambu Lab is not supported yet. To check your printer and help with the support, see [Check a Bambu Lab printer](bambu-check.md).
+Bambu Lab printers are supported from firmware 0.1.3. Polling has been tested with simulated printers, and not yet with a real printer. To check your printer, see [Check a Bambu Lab printer](bambu-check.md).
 
 ### Macro for Klipper
 

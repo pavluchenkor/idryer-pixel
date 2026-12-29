@@ -2,7 +2,7 @@
 
 **[Русская версия](CHANGELOG.ru.md)**
 
-## [Unreleased] — 0.1.3
+## [0.1.3] — 2026-12-29
 
 ### Added
 
@@ -10,6 +10,7 @@
 
 ### Changed
 
+- The core is idryer-core 3.2.0.
 - The web installer recognises the panel by the name "iDryer Pixel".
 - The Wi-Fi receive queue is limited to 8 packets, which leaves memory for polling Bambu Lab.
 
