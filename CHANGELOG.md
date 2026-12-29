@@ -2,6 +2,21 @@
 
 **[Русская версия](CHANGELOG.ru.md)**
 
+## [Unreleased] — 0.1.3
+
+### Added
+
+- Polling of Bambu Lab printers in the local network. Tested with simulated printers, not tested with a real printer. To check your printer, see [Bambu Lab check](https://docs.idryer.org/en/projects/pixel/bambu-check/).
+
+### Changed
+
+- The web installer recognises the panel by the name "iDryer Pixel".
+- The Wi-Fi receive queue is limited to 8 packets, which leaves memory for polling Bambu Lab.
+
+### Fixed
+
+- If no feed item has a suitable screen, the panel asks the portal every 5 seconds. Before, it asked without a pause.
+
 ## [0.1.2] — 2026-12-28
 
 ### Changed

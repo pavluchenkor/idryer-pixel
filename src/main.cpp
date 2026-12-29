@@ -59,6 +59,7 @@ const iDryer::Config kConfig = {
     .hardwareVersion = PIXEL_BOARD_NAME,
     .firmwareVersion = VERSION_STR,
     .model = "iDryer Pixel",
+    .firmwareName = "iDryer Pixel", // как name в манифесте установщика
 };
 iDryer::Link s_link(kConfig);
 
