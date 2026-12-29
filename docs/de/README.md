@@ -71,6 +71,7 @@ Gibt es nichts anzuzeigen, bleibt das Panel auf dem Bildschirm **ONLINE** mit de
 | [Anschluss](wiring.md) | welches Kabel wohin gehört |
 | [Feed und Bildschirme](feed.md) | was das Panel zeigt, Bildschirm-Editor, Animationen, Symbole, Galerie |
 | [Datenquellen](sources.md) | Drucker, YouTube, Discord, Zahlen von Websites, eigene Werte |
+| [Bambu Lab prüfen](bambu-check.md) | wie Sie erfahren, ob iDryer Ihren Drucker versteht |
 | [Bedienung und Menü](settings.md) | Ein/Aus, Helligkeit, Ton, Einstellungen, Update |
 | [Fehlerbehebung](troubleshooting.md) | was zu tun ist, wenn etwas nicht funktioniert |
 

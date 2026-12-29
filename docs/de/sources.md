@@ -44,6 +44,8 @@ Den Drucker fragt nicht das Portal ab, sondern Ihr PIXEL. Deshalb müssen Panel 
 
 FlashForge und PrusaLink wurden mit Emulatoren geprüft, mit echten Druckern noch nicht.
 
+Bambu Lab wird noch nicht unterstützt. Wie Sie Ihren Drucker prüfen und dabei helfen: [Bambu-Lab-Drucker prüfen](bambu-check.md).
+
 ### Makro für Klipper
 
 Das Makro `iDryerDataSource` liefert Temperatur, Fortschritt und Restzeit. Es wird einmal in die Konfiguration des Druckers eingetragen.

@@ -44,6 +44,8 @@ The printer is polled by your PIXEL, not by the portal. So the panel and the pri
 
 FlashForge and PrusaLink have been tested with emulators, but not yet with real printers.
 
+Bambu Lab is not supported yet. To check your printer and help with the support, see [Check a Bambu Lab printer](bambu-check.md).
+
 ### Macro for Klipper
 
 The `iDryerDataSource` macro gives the temperature, progress and time left. You add it to the printer's configuration once.

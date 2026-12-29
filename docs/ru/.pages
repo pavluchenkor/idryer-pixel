@@ -8,6 +8,7 @@ nav:
   - Прошивка и первый запуск: setup.md
   - Лента и экраны: feed.md
   - Источники данных: sources.md
+  - Проверка Bambu Lab: bambu-check.md
   - Управление и меню: settings.md
   - Устранение неполадок: troubleshooting.md
   - Ключ YouTube: youtube-api-key.md

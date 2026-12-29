@@ -71,6 +71,7 @@ If there is nothing to show, the panel stays on the **ONLINE** screen with the l
 | [Wiring](wiring.md) | which wire goes where |
 | [Feed and screens](feed.md) | what the panel shows, screen editor, animations, icons, gallery |
 | [Data sources](sources.md) | printers, YouTube, Discord, numbers from websites, own values |
+| [Bambu Lab check](bambu-check.md) | how to find out whether iDryer understands your printer |
 | [Controls and menu](settings.md) | on/off, brightness, sound, settings, updates |
 | [Troubleshooting](troubleshooting.md) | what to do if something doesn't work |
 

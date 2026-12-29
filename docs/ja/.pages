@@ -8,6 +8,7 @@ nav:
   - Firmware and first start: setup.md
   - Feed and screens: feed.md
   - Data sources: sources.md
+  - Bambu Lab check: bambu-check.md
   - Controls and menu: settings.md
   - Troubleshooting: troubleshooting.md
   - YouTube key: youtube-api-key.md
