@@ -6,7 +6,7 @@
 
 ### Added
 
-- Polling of Bambu Lab printers in the local network. You can add a printer after the portal is updated. Tested with simulated printers, not tested with a real printer. To check your printer, see [Bambu Lab check](https://docs.idryer.org/en/projects/pixel/bambu-check/).
+- Polling of Bambu Lab printers in the local network. Tested with simulated printers, not tested with a real printer. To check your printer, see [Bambu Lab check](https://docs.idryer.org/en/projects/pixel/bambu-check/).
 
 ### Changed
 
