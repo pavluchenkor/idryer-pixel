@@ -10,7 +10,7 @@ FILE_DESCRIPTION(
 
 FILE_NAME(
 /* name */ 'Stand_x2.step',
-/* time_stamp */ '2026-12-09T11:19:09+03:00',
+/* time_stamp */ '2026-12-30T13:43:49+03:00',
 /* author */ (''),
 /* organization */ (''),
 /* preprocessor_version */ 'ST-DEVELOPER v20.2',
@@ -567,7 +567,7 @@ SOLID_ANGLE_UNIT()
 #515=PRODUCT_DEFINITION_SHAPE('',$,#518);
 #516=SHAPE_REPRESENTATION('',(#320),#508);
 #517=PRODUCT_DEFINITION_CONTEXT('part definition',#522,'design');
-#518=PRODUCT_DEFINITION('2026-12-09-11-19-08-899','(Unsaved)',#519,#517);
+#518=PRODUCT_DEFINITION('2026-12-30-13-43-49-206','(Unsaved)',#519,#517);
 #519=PRODUCT_DEFINITION_FORMATION('',$,#524);
 #520=PRODUCT_RELATED_PRODUCT_CATEGORY('(Unsaved)','(Unsaved)',(#524));
 #521=APPLICATION_PROTOCOL_DEFINITION('international standard',
@@ -575,7 +575,7 @@ SOLID_ANGLE_UNIT()
 #522=APPLICATION_CONTEXT(
 'Core Data for Automotive Mechanical Design Process');
 #523=PRODUCT_CONTEXT('part definition',#522,'mechanical');
-#524=PRODUCT('2026-12-09-11-19-08-899','(Unsaved)',$,(#523));
+#524=PRODUCT('2026-12-30-13-43-49-206','(Unsaved)',$,(#523));
 #525=PRESENTATION_STYLE_ASSIGNMENT((#526));
 #526=SURFACE_STYLE_USAGE(.BOTH.,#527);
 #527=SURFACE_SIDE_STYLE('',(#528));

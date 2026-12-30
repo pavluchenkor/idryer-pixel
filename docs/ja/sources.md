@@ -23,8 +23,21 @@ You can add no more than three YouTube, Discord, JSON and own-value sources in t
 
 Then add the source to the feed or choose it in a cell of your own screen.
 
+On the portal:
+
 ![Data sources section](../img/pixel-ui-sources.png)
+
+In the app:
+
+![Sources section in the app](../img/pixel-app-sources.png){ width="320" }
+
+On the portal:
+
 ![New source, choosing the type](../img/pixel-ui-source-new.png)
+
+In the app:
+
+![Choosing the source type in the app](../img/pixel-app-source-new.png){ width="320" }
 
 !!! note
     A value on the panel can have Latin letters, digits and signs, up to 24 characters. Write the name in Latin letters: the panel's fonts have no Cyrillic.

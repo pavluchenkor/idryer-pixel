@@ -30,8 +30,15 @@ Sie brauchen nur einen Controller: Variante 1 oder Variante 2.
 | Kabelschuhe | — | für die Klemmen von Netzteil, Netzeingang und Schalter | | |
 | Schrumpfschlauch | — | für die Leitungen mit 110/230 V | | |
 | **Befestigung** | | | | |
-| Schrauben M3 | Set | ISO 10642 (DIN 7991), Senkkopf | | |
-| Gewindeeinsätze M3 | Set | zum Einschmelzen (heat-set inserts) | | |
+| Schraube M3×6, Senkkopf | 16 | ISO 10642 (DIN 7991) | | |
+| Schraube M3×8, Senkkopf | 4 | ISO 10642 (DIN 7991) | | |
+| Schraube M3×10, Senkkopf | 20 | ISO 10642 (DIN 7991) | | |
+| Schraube M3×12, Senkkopf | 4 | ISO 10642 (DIN 7991) | | |
+| Schraube M3×6, Linsenkopf | 12 | ISO 7380-1; Zylinderkopfschrauben ISO 4762 (DIN 912) passen ebenfalls | | |
+| Schraube M3×8, Linsenkopf | 6 | ISO 7380-1; Zylinderkopfschrauben ISO 4762 (DIN 912) passen ebenfalls | | |
+| Schraube M3×14, Linsenkopf | 4 | ISO 7380-1; Zylinderkopfschrauben ISO 4762 (DIN 912) passen ebenfalls | | |
+| Schraube M3×8, Zylinderkopf | 8 | ISO 4762 (DIN 912) | | |
+| Gewindeeinsatz M3 | 58 | zum Einschmelzen (heat-set insert), Länge 5 mm, Außendurchmesser 4,2 mm | | |
 | **Front** | | | | |
 | Acrylglas | 1 | klar, 2 mm dick, 542×158 mm | | |
 | Tönungsfolie | 1 | für Autoscheiben, Lichtdurchlässigkeit 20 % | | |
@@ -70,8 +77,15 @@ Sie brauchen nur einen Controller: Variante 1 oder Variante 2.
     - Schrumpfschlauch: für die Leitungen mit 110/230 V
 
     BEFESTIGUNG
-    - Schrauben M3 — Set: ISO 10642 (DIN 7991), Senkkopf
-    - Gewindeeinsätze M3 — Set: zum Einschmelzen (heat-set inserts)
+    - Schraube M3×6, Senkkopf — 16: ISO 10642 (DIN 7991)
+    - Schraube M3×8, Senkkopf — 4: ISO 10642 (DIN 7991)
+    - Schraube M3×10, Senkkopf — 20: ISO 10642 (DIN 7991)
+    - Schraube M3×12, Senkkopf — 4: ISO 10642 (DIN 7991)
+    - Schraube M3×6, Linsenkopf — 12: ISO 7380-1; Zylinderkopfschrauben ISO 4762 (DIN 912) passen ebenfalls
+    - Schraube M3×8, Linsenkopf — 6: ISO 7380-1; Zylinderkopfschrauben ISO 4762 (DIN 912) passen ebenfalls
+    - Schraube M3×14, Linsenkopf — 4: ISO 7380-1; Zylinderkopfschrauben ISO 4762 (DIN 912) passen ebenfalls
+    - Schraube M3×8, Zylinderkopf — 8: ISO 4762 (DIN 912)
+    - Gewindeeinsatz M3 — 58: zum Einschmelzen (heat-set insert), Länge 5 mm, Außendurchmesser 4,2 mm
 
     FRONT
     - Acrylglas — 1: klar, 2 mm dick, 542×158 mm

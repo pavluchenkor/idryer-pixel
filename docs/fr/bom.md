@@ -30,8 +30,15 @@ You need one controller: option 1 or option 2.
 | Crimp terminals | — | for the terminals of the power supply, inlet and switch | | |
 | Heat-shrink tubing | — | for the 110/230 V wires | | |
 | **Fasteners** | | | | |
-| M3 screws | set | ISO 10642 (DIN 7991), countersunk head | | |
-| M3 inserts | set | heat-set threaded inserts | | |
+| Screw M3×6, countersunk head | 16 | ISO 10642 (DIN 7991) | | |
+| Screw M3×8, countersunk head | 4 | ISO 10642 (DIN 7991) | | |
+| Screw M3×10, countersunk head | 20 | ISO 10642 (DIN 7991) | | |
+| Screw M3×12, countersunk head | 4 | ISO 10642 (DIN 7991) | | |
+| Screw M3×6, button head | 12 | ISO 7380-1; ISO 4762 (DIN 912) socket head cap screws also fit | | |
+| Screw M3×8, button head | 6 | ISO 7380-1; ISO 4762 (DIN 912) socket head cap screws also fit | | |
+| Screw M3×14, button head | 4 | ISO 7380-1; ISO 4762 (DIN 912) socket head cap screws also fit | | |
+| Screw M3×8, socket head cap | 8 | ISO 4762 (DIN 912) | | |
+| M3 insert | 58 | heat-set threaded insert, length 5 mm, outer diameter 4.2 mm | | |
 | **Front** | | | | |
 | Acrylic sheet | 1 | clear, 2 mm thick, 542×158 mm | | |
 | Window tint film | 1 | for car windows, 20% light transmission | | |
@@ -70,8 +77,15 @@ You need one controller: option 1 or option 2.
     - Heat-shrink tubing: for the 110/230 V wires
 
     FASTENERS
-    - M3 screws — set: ISO 10642 (DIN 7991), countersunk head
-    - M3 inserts — set: heat-set threaded inserts
+    - Screw M3×6, countersunk head — 16: ISO 10642 (DIN 7991)
+    - Screw M3×8, countersunk head — 4: ISO 10642 (DIN 7991)
+    - Screw M3×10, countersunk head — 20: ISO 10642 (DIN 7991)
+    - Screw M3×12, countersunk head — 4: ISO 10642 (DIN 7991)
+    - Screw M3×6, button head — 12: ISO 7380-1; ISO 4762 (DIN 912) socket head cap screws also fit
+    - Screw M3×8, button head — 6: ISO 7380-1; ISO 4762 (DIN 912) socket head cap screws also fit
+    - Screw M3×14, button head — 4: ISO 7380-1; ISO 4762 (DIN 912) socket head cap screws also fit
+    - Screw M3×8, socket head cap — 8: ISO 4762 (DIN 912)
+    - M3 insert — 58: heat-set threaded insert, length 5 mm, outer diameter 4.2 mm
 
     FRONT
     - Acrylic sheet — 1: clear, 2 mm thick, 542×158 mm

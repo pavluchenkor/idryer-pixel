@@ -103,7 +103,13 @@ Press **Show key** and copy the key with the button to its right.
 2. Choose the **YouTube** source type, enter a name, choose what to show and enter the channel.
 3. Paste the key into the field **Your own YouTube Data API v3 key — optional** and press **Save**.
 
+On the portal:
+
 ![YouTube source, field for your own key](../img/pixel-ui-source-youtube.png)
+
+In the app:
+
+![YouTube source in the app](../img/pixel-app-source-youtube.png){ width="320" }
 
 The portal stores the key and never shows it again. If you will need it for another source, keep a copy.
 

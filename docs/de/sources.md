@@ -23,8 +23,21 @@ Von YouTube, Discord, JSON und eigenen Werten können Sie zusammen höchstens dr
 
 Fügen Sie die Quelle danach dem Feed hinzu oder wählen Sie sie in einer Zelle Ihres eigenen Bildschirms.
 
+Im Portal:
+
 ![Abschnitt Data sources](../img/pixel-ui-sources.png)
+
+In der App:
+
+![Abschnitt Sources in der App](../img/pixel-app-sources.png){ width="320" }
+
+Im Portal:
+
 ![Neue Quelle, Auswahl der Art](../img/pixel-ui-source-new.png)
+
+In der App:
+
+![Auswahl des Quellentyps in der App](../img/pixel-app-source-new.png){ width="320" }
 
 !!! note "Hinweis"
     Ein Wert auf dem Panel besteht aus lateinischen Buchstaben, Ziffern und Zeichen, höchstens 24 Zeichen. Schreiben Sie den Namen in lateinischen Buchstaben: Kyrillische Zeichen fehlen in den Schriften des Panels.

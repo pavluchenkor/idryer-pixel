@@ -22,8 +22,21 @@ Until you put together a feed, the panel shows in turn your own screens, the dev
 
 The panel switches to the new feed on the next loop.
 
+On the portal:
+
 ![The panel's feed on the portal](../img/pixel-ui-feed.png)
+
+In the app:
+
+![The panel's feed in the app](../img/pixel-app-feed.png){ width="320" }
+
+On the portal:
+
 ![Add to feed window](../img/pixel-ui-add.png)
+
+In the app:
+
+![Add to the feed window in the app](../img/pixel-app-add.png){ width="320" }
 
 - To hide an item for a while, turn off **Show on the panel** on its card.
 - To remove an item, press **Remove from the feed** (the bin icon on the portal).
@@ -68,7 +81,13 @@ To open a device's screens, press the item in the feed. In the app, then tap **E
 
 To add a screen, press **Add a screen** and choose a ready-made one or **Empty screen**.
 
+On the portal:
+
 ![Device screens](../img/pixel-ui-screens.png)
+
+In the app:
+
+![Device screens in the app](../img/pixel-app-screens.png){ width="320" }
 
 <a id="own"></a>
 
@@ -108,7 +127,13 @@ Panels that are online get the screen at once.
 !!! warning "Latin letters only"
     The panel's fonts have no Cyrillic. Write texts and names in Latin letters.
 
+On the portal:
+
 ![Editor: a selected cell and its settings](../img/pixel-ui-editor.png)
+
+In the app:
+
+![Editor in the app: a selected cell and its settings](../img/pixel-app-editor.png){ width="320" }
 
 ### Screen settings
 

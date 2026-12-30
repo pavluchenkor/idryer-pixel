@@ -3,6 +3,7 @@ nav:
   - README.md
   - Stückliste: bom.md
   - Druckmodelle: cad.md
+  - Druckeinstellungen: print.md
   - Gehäuse zusammenbauen: assembly.md
   - Anschluss: wiring.md
   - Firmware und erster Start: setup.md

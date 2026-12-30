@@ -11,7 +11,13 @@ The panel itself has no control buttons. Everything is set from the iDryer app o
 | **Volume** | changes the volume and plays a test signal |
 | The bell in the header (**Find — flash LED** on the portal) | the panel plays a sound |
 
+On the portal:
+
 ![Panel card](../img/pixel-ui-card.png)
+
+In the app:
+
+![Panel brightness and volume in the app](../img/pixel-app-card.png){ width="320" }
 
 When the screen is off, the panel stays online but shows nothing and plays no sounds for events.
 
@@ -36,7 +42,13 @@ On the portal, this is the **Device menu** block on the panel's page. In the app
 !!! warning "Do not turn on IGNOR EXT CMD"
     The panel gets its feed from the portal as commands. With this switch on, it stops accepting them, and the feed is not updated.
 
+On the portal:
+
 ![Device menu](../img/pixel-ui-menu.png)
+
+In the app:
+
+![Device menu in the app](../img/pixel-app-menu.png){ width="320" }
 
 <a id="psu-limit"></a>
 

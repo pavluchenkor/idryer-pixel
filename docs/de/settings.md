@@ -11,7 +11,13 @@ Das Panel selbst hat keine Bedientasten. Alles wird in der iDryer-App oder im Po
 | **Lautstärke** | ändert die Lautstärke und spielt einen Testton |
 | Glocke in der Kopfzeile (**Finden — LED blitzen** im Portal) | das Panel gibt einen Ton aus |
 
+Im Portal:
+
 ![Karte des Panels](../img/pixel-ui-card.png)
+
+In der App:
+
+![Helligkeit und Lautstärke des Panels in der App](../img/pixel-app-card.png){ width="320" }
 
 Bei ausgeschaltetem Bildschirm bleibt das Panel online, zeigt aber nichts und meldet Ereignisse nicht mit Tönen.
 
@@ -36,7 +42,13 @@ Im Portal ist das der Block **Gerätemenü** auf der Seite des Panels. In der Ap
 !!! warning "Schalten Sie IGNOR EXT CMD nicht ein"
     Das Panel erhält den Feed vom Portal in Form von Befehlen. Mit diesem Schalter nimmt es sie nicht mehr an, und der Feed wird nicht aktualisiert.
 
+Im Portal:
+
 ![Gerätemenü](../img/pixel-ui-menu.png)
+
+In der App:
+
+![Gerätemenü in der App](../img/pixel-app-menu.png){ width="320" }
 
 <a id="psu-limit"></a>
 

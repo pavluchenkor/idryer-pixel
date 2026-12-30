@@ -103,7 +103,13 @@ Klicken Sie auf **Show key** und kopieren Sie den Schlüssel mit der Schaltfläc
 2. Wählen Sie die Art **YouTube**, geben Sie einen Namen ein, wählen Sie, was gezeigt wird, und geben Sie den Kanal an.
 3. Fügen Sie den Schlüssel in das Feld **Eigener Schlüssel für YouTube Data API v3 – optional** ein und klicken Sie auf **Speichern**.
 
+Im Portal:
+
 ![Quelle YouTube, Feld für den eigenen Schlüssel](../img/pixel-ui-source-youtube.png)
+
+In der App:
+
+![YouTube-Quelle in der App](../img/pixel-app-source-youtube.png){ width="320" }
 
 Das Portal speichert den Schlüssel und zeigt ihn nie wieder an. Wenn Sie ihn für eine weitere Quelle brauchen, bewahren Sie eine Kopie auf.
 

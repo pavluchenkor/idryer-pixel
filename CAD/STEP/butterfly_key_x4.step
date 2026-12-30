@@ -9,8 +9,8 @@ FILE_DESCRIPTION(
 /* implementation_level */ '2;1');
 
 FILE_NAME(
-/* name */ 'butterfly_key.step',
-/* time_stamp */ '2026-12-09T11:19:16+03:00',
+/* name */ 'butterfly_key_x4.step',
+/* time_stamp */ '2026-12-30T13:43:54+03:00',
 /* author */ (''),
 /* organization */ (''),
 /* preprocessor_version */ 'ST-DEVELOPER v20.2',
@@ -25,7 +25,7 @@ DATA;
 #11=SHAPE_REPRESENTATION_RELATIONSHIP('SRR','None',#568,#12);
 #12=ADVANCED_BREP_SHAPE_REPRESENTATION('',(#14),#560);
 #13=STYLED_ITEM('',(#578),#14);
-#14=MANIFOLD_SOLID_BREP('butterfly key',#347);
+#14=MANIFOLD_SOLID_BREP('butterfly key_x4',#347);
 #15=FACE_OUTER_BOUND('',#33,.T.);
 #16=FACE_OUTER_BOUND('',#34,.T.);
 #17=FACE_OUTER_BOUND('',#35,.T.);
@@ -621,7 +621,7 @@ SOLID_ANGLE_UNIT()
 #567=PRODUCT_DEFINITION_SHAPE('',$,#570);
 #568=SHAPE_REPRESENTATION('',(#360),#560);
 #569=PRODUCT_DEFINITION_CONTEXT('part definition',#574,'design');
-#570=PRODUCT_DEFINITION('2026-12-09-11-19-16-447','(Unsaved)',#571,#569);
+#570=PRODUCT_DEFINITION('2026-12-30-13-43-54-418','(Unsaved)',#571,#569);
 #571=PRODUCT_DEFINITION_FORMATION('',$,#576);
 #572=PRODUCT_RELATED_PRODUCT_CATEGORY('(Unsaved)','(Unsaved)',(#576));
 #573=APPLICATION_PROTOCOL_DEFINITION('international standard',
@@ -629,7 +629,7 @@ SOLID_ANGLE_UNIT()
 #574=APPLICATION_CONTEXT(
 'Core Data for Automotive Mechanical Design Process');
 #575=PRODUCT_CONTEXT('part definition',#574,'mechanical');
-#576=PRODUCT('2026-12-09-11-19-16-447','(Unsaved)',$,(#575));
+#576=PRODUCT('2026-12-30-13-43-54-418','(Unsaved)',$,(#575));
 #577=PRESENTATION_STYLE_ASSIGNMENT((#579));
 #578=PRESENTATION_STYLE_ASSIGNMENT((#580));
 #579=SURFACE_STYLE_USAGE(.BOTH.,#581);

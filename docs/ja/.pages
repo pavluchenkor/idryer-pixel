@@ -3,6 +3,7 @@ nav:
   - README.md
   - Parts list: bom.md
   - Models for printing: cad.md
+  - Print settings: print.md
   - Case assembly: assembly.md
   - Wiring: wiring.md
   - Firmware and first start: setup.md

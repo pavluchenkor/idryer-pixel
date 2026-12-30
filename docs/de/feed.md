@@ -22,8 +22,21 @@ Solange kein Feed zusammengestellt ist, zeigt das Panel nacheinander Ihre eigene
 
 Beim nächsten Durchlauf wechselt das Panel zum neuen Feed.
 
+Im Portal:
+
 ![Feed des Panels im Portal](../img/pixel-ui-feed.png)
+
+In der App:
+
+![Feed des Panels in der App](../img/pixel-app-feed.png){ width="320" }
+
+Im Portal:
+
 ![Fenster Add to feed](../img/pixel-ui-add.png)
+
+In der App:
+
+![Fenster Add to the feed in der App](../img/pixel-app-add.png){ width="320" }
 
 - Um ein Element vorübergehend auszublenden, schalten Sie auf seiner Karte **Auf dem Panel zeigen** aus.
 - Um ein Element zu entfernen, klicken Sie auf **Aus dem Feed entfernen** (im Portal das Papierkorbsymbol).
@@ -68,7 +81,13 @@ Um die Bildschirme eines Geräts zu öffnen, klicken Sie auf das Element im Feed
 
 Um einen Bildschirm hinzuzufügen, klicken Sie auf **Bildschirm hinzufügen** und wählen Sie einen fertigen oder **Leerer Bildschirm**.
 
+Im Portal:
+
 ![Bildschirme eines Geräts](../img/pixel-ui-screens.png)
+
+In der App:
+
+![Bildschirme eines Geräts in der App](../img/pixel-app-screens.png){ width="320" }
 
 <a id="own"></a>
 
@@ -108,7 +127,13 @@ Panels, die online sind, erhalten den Bildschirm sofort.
 !!! warning "Nur lateinische Buchstaben"
     Die Schriften des Panels enthalten keine kyrillischen Zeichen. Schreiben Sie Texte und Namen in lateinischen Buchstaben.
 
+Im Portal:
+
 ![Editor: ausgewählte Zelle und ihre Einstellungen](../img/pixel-ui-editor.png)
+
+In der App:
+
+![Editor in der App: ausgewählte Zelle und ihre Einstellungen](../img/pixel-app-editor.png){ width="320" }
 
 ### Einstellungen des Bildschirms
 
