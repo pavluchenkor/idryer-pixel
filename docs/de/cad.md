@@ -4,7 +4,9 @@
     Alle Teile lassen sich aus PLA drucken.
 
 !!! tip "Anzahl"
-    `x2` im Namen eines Teils bedeutet, dass Sie 2 Stück drucken.
+    `x2` oder `x4` im Namen eines Teils ist die Anzahl: Drucken Sie dieses Teil 2- oder 4-mal. Vom Einsatz `butterfly_key_x4` brauchen Sie 4 Stück.
+
+So bauen Sie alles zusammen: [Gehäuse zusammenbauen](assembly.md).
 
 === "STL"
 

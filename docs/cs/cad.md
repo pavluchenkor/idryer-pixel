@@ -4,7 +4,9 @@
     All the parts can be printed in PLA.
 
 !!! tip "Quantity"
-    `x2` in a part name means you need to print 2 pieces.
+    `x2` or `x4` in a part name is the quantity: print this part 2 or 4 times. You need 4 pieces of the `butterfly_key_x4` insert.
+
+How to put them together: [Case assembly](assembly.md).
 
 === "STL"
 
